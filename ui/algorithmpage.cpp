@@ -283,7 +283,13 @@ void AlgorithmPage::runBatchFor(const QString &folder)
                 break;
 
             const QString path = directory.filePath(fileName);
-            const embedded::ParseResult parsed = embedded::parseTaskSetFile(path.toStdString(),
+            QFile input(path);
+            if (!input.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                ++failures;
+                progress.setValue(progress.value() + 1);
+                continue;
+            }
+            const embedded::ParseResult parsed = embedded::parseTaskSetText(input.readAll().toStdString(),
                                                                              embedded::InputMode::HardwareSoftware);
             if (!parsed.ok) {
                 ++failures;

@@ -130,6 +130,10 @@ QLabel#errorLabel {
     padding: 8px;
 }
 
+QPlainTextEdit {
+    font-family: "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+}
+
 QPlainTextEdit#resultText {
     background: #0F172A;
     color: #D7E2F2;

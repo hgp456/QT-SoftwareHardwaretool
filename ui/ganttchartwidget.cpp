@@ -56,7 +56,7 @@ void GanttChartWidget::setData(const GanttChartData &data)
 
 void GanttChartWidget::setZoom(double zoom)
 {
-    const double clamped = std::clamp(zoom, 2.0, 120.0);
+    const double clamped = std::clamp(zoom, 0.5, 120.0);
     if (qFuzzyCompare(clamped, pixelsPerUnit_))
         return;
     pixelsPerUnit_ = clamped;

@@ -1,9 +1,11 @@
 #include "taskinputpanel.h"
 
 #include <QComboBox>
+#include <QFile>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QTextCursor>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QSpinBox>
@@ -231,7 +233,10 @@ void TaskInputPanel::setValues(const embedded::TaskSet &taskSet)
     hardExec_->setText(joinInts(taskSet.hardExecTime));
     hardwareArea_->setText(joinInts(taskSet.hardwareArea));
     releaseTime_->setText(joinInts(taskSet.releaseTime));
+    for (QLineEdit *line : {softExec_, hardExec_, hardwareArea_, releaseTime_})
+        line->setCursorPosition(0);
     matrix_->setPlainText(formatMatrix(taskSet.communicationCost));
+    matrix_->moveCursor(QTextCursor::Start);
     setLink(taskSet.link);
 }
 
@@ -275,7 +280,14 @@ embedded::TaskSet TaskInputPanel::values(QString *error) const
 
 bool TaskInputPanel::loadFile(const QString &path, QString *error)
 {
-    const embedded::ParseResult parsed = embedded::parseTaskSetFile(path.toStdString(), mode_);
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (error)
+            *error = QStringLiteral("无法打开文件：%1\n%2").arg(path, file.errorString());
+        return false;
+    }
+
+    const embedded::ParseResult parsed = embedded::parseTaskSetText(file.readAll().toStdString(), mode_);
     if (!parsed.ok) {
         if (error)
             *error = QString::fromStdString(parsed.error);
