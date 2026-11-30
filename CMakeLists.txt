@@ -124,5 +124,10 @@ if(BUILD_TESTING)
         set_tests_properties(help_smoke PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         )
+
+        add_test(NAME ui_smoke COMMAND embedded_design_tool --ui-smoke)
+        set_tests_properties(ui_smoke PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
     endif()
 endif()

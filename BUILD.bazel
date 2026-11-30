@@ -100,6 +100,14 @@ cc_test(
 )
 
 cc_test(
+    name = "ui_smoke",
+    srcs = ["ui/main.cpp"],
+    args = ["--ui-smoke"],
+    env = {"QT_QPA_PLATFORM": "offscreen"},
+    deps = [":gui"],
+)
+
+cc_test(
     name = "help_smoke",
     srcs = ["ui/main.cpp"],
     args = ["--help-smoke"],

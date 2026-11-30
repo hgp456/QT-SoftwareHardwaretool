@@ -18,6 +18,7 @@ int main(int argc, char *argv[])
     bool showGantt = false;
     bool helpSmoke = false;
     bool helpDemo = false;
+    bool uiSmoke = false;
     QString screenshotPath;
     QString pageId;
 
@@ -33,6 +34,8 @@ int main(int argc, char *argv[])
             helpSmoke = true;
         } else if (argument == QStringLiteral("--help-demo")) {
             helpDemo = true;
+        } else if (argument == QStringLiteral("--ui-smoke")) {
+            uiSmoke = true;
         } else if (argument == QStringLiteral("--page") && i + 1 < argc) {
             pageId = QString::fromLocal8Bit(argv[++i]);
         } else if (argument == QStringLiteral("--screenshot") && i + 1 < argc) {
@@ -67,6 +70,13 @@ int main(int argc, char *argv[])
     if (helpSmoke) {
         HelpDialog dialog;
         return dialog.isReady() ? 0 : 1;
+    }
+
+    if (uiSmoke) {
+        MainWindow window;
+        window.show();
+        QApplication::processEvents();
+        return 0;
     }
 
     if (helpDemo) {
