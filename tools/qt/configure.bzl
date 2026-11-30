@@ -143,8 +143,9 @@ def _qt_repository_impl(rctx):
                 "-F" + libraries,
                 "-framework",
                 module,
-                "-Wl,-rpath," + libraries,
             ]
+            if module == "QtCore":
+                linkopts.append("-Wl,-rpath," + libraries)
         elif is_windows:
             linkopts = [
                 "/LIBPATH:" + libraries,
@@ -154,8 +155,9 @@ def _qt_repository_impl(rctx):
             linkopts = [
                 "-L" + libraries,
                 "-l" + module,
-                "-Wl,-rpath," + libraries,
             ]
+            if module == "QtCore":
+                linkopts.append("-Wl,-rpath," + libraries)
 
         deps = []
         for dep in _MODULE_DEPS.get(module, []):

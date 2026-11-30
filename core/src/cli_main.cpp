@@ -23,6 +23,7 @@ int smokeTest(const std::string &samplesDirectory)
         {"kl", {"kl", "kl.txt", embedded::InputMode::GraphPartition}},
         {"hspa", {"hspa", "hspa.txt", embedded::InputMode::HardwareSoftware}},
         {"hspa-cp", {"hspa-cp", "hspa.txt", embedded::InputMode::HardwareSoftware}},
+        {"hspa-ga", {"hspa-ga", "hspa.txt", embedded::InputMode::HardwareSoftware}},
     };
 
     int failures = 0;

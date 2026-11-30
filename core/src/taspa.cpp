@@ -34,7 +34,6 @@ int Taspa::resize(int max)
 
 void Taspa::out_calculate()
 {
-//    qDebug() << O.size();
     for(int i=0;i<MAX;i++)
     {
         for(int j=0;j<MAX;j++)
@@ -51,7 +50,6 @@ void Taspa::out_calculate()
     {
         if(O[i]!=0)
         {
-//            qDebug() << i;
             MaxOpri(i);
         }
     }
@@ -88,7 +86,6 @@ int Taspa::MaxOprihaspa(int i)
 
 void Taspa::out_calculatehaspa()
 {
-    //    qDebug() << O.size();
     for(int i=0;i<MAX;i++)
     {
         for(int j=0;j<MAX;j++)
@@ -105,7 +102,6 @@ void Taspa::out_calculatehaspa()
     {
         if(O[i]!=0)
         {
-            //            qDebug() << i;
             MaxOprihaspa(i);
         }
     }
@@ -226,7 +222,6 @@ std::string Taspa::order_print()
             }
         }
     }
-//    qDebug().noquote().nospace() << output;
     return output;
 
 }
@@ -234,9 +229,7 @@ std::string Taspa::order_print()
 
 void Taspa::Run()
 {
-//    qDebug() << "a";
     out_calculate();
-//    qDebug() << "b";
     task_init();
     order_calculate();
     order_output();

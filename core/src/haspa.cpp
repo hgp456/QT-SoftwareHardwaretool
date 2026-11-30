@@ -1,12 +1,11 @@
 #include "haspa.h"
-#include <iostream>
-#include <cstdlib>
-#include <vector>
+
 #include <algorithm>
-#include "haspa.h"
-#include "taspa.h"
-#include <queue>
+#include <cstdlib>
 #include <deque>
+#include <iostream>
+#include <queue>
+#include <vector>
 
 namespace embedded {
 
@@ -181,7 +180,6 @@ int haspa::constraint_calculation()
 
 //    for (int i = 0; i < (1 << taskattribute.taskNum); i++) {
 //        ConstraintSolution solution;
-//        solution.variables = boost::dynamic_bitset<>(taskattribute.taskNum, i);
 
 
 
@@ -203,7 +201,6 @@ int haspa::constraint_calculation()
 
 //    if (!solutions.empty()) {
 //        bestSolution = solutions[0];
-//        QString test;
 //        for (int i = 0; i < bestSolution.variables.size(); i++) {
 //            test += std::to_string(bestSolution.variables[i]) + " ";
 //        }

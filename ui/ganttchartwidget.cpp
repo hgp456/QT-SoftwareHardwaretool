@@ -23,11 +23,10 @@ const QColor kGridColor(0xDF, 0xE4, 0xEA);
 const QColor kRowColor(0xF8, 0xFA, 0xFC);
 const QColor kTextColor(0x2C, 0x3E, 0x50);
 
-int chooseTickStep(int endTime)
+int chooseTickStep(int endTime, double plotWidth)
 {
-    if (endTime <= 10)
-        return 1;
-    const int rough = std::max(1, endTime / 12);
+    const int maxTicks = std::max(2, static_cast<int>(plotWidth / 56.0));
+    const int rough = std::max(1, (endTime + maxTicks - 1) / maxTicks);
     int magnitude = 1;
     while (magnitude * 10 <= rough)
         magnitude *= 10;
@@ -43,7 +42,7 @@ int chooseTickStep(int endTime)
 GanttChartWidget::GanttChartWidget(QWidget *parent)
     : QWidget(parent)
 {
-    setMinimumSize(480, 220);
+    setMinimumSize(180, 160);
     setAutoFillBackground(false);
 }
 
@@ -57,7 +56,7 @@ void GanttChartWidget::setData(const GanttChartData &data)
 
 void GanttChartWidget::setZoom(double zoom)
 {
-    const double clamped = std::clamp(zoom, 8.0, 120.0);
+    const double clamped = std::clamp(zoom, 2.0, 120.0);
     if (qFuzzyCompare(clamped, pixelsPerUnit_))
         return;
     pixelsPerUnit_ = clamped;
@@ -95,7 +94,7 @@ QSize GanttChartWidget::sizeHint() const
 
 QSize GanttChartWidget::minimumSizeHint() const
 {
-    return QSize(480, kTopMargin + rowHeight() + kBottomMargin);
+    return QSize(180, kTopMargin + rowHeight() + kBottomMargin);
 }
 
 void GanttChartWidget::paintEvent(QPaintEvent *event)
@@ -115,7 +114,7 @@ void GanttChartWidget::paintEvent(QPaintEvent *event)
     const int rows = static_cast<int>(data_.resources.size());
     const QRectF chart = chartRect();
     const double px = effectivePixelsPerUnit();
-    const int step = chooseTickStep(std::max(1, data_.endTime));
+    const int step = chooseTickStep(std::max(1, data_.endTime), chart.width());
 
     QFont labelFont = font();
     labelFont.setPointSizeF(std::max(9.0, labelFont.pointSizeF()));
@@ -178,16 +177,18 @@ void GanttChartWidget::paintEvent(QPaintEvent *event)
         }
     }
 
-    // Legend.
-    const QRectF legend(chart.right() - 190, 10, 180, 22);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(kSoftwareColor);
-    painter.drawRoundedRect(QRectF(legend.left(), legend.top() + 5, 14, 12), 2, 2);
-    painter.setBrush(kHardwareColor);
-    painter.drawRoundedRect(QRectF(legend.left() + 88, legend.top() + 5, 14, 12), 2, 2);
-    painter.setPen(kTextColor);
-    painter.drawText(QRectF(legend.left() + 18, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("软件"));
-    painter.drawText(QRectF(legend.left() + 106, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("硬件"));
+    // Legend (hidden when the chart is too narrow to avoid covering ticks).
+    if (width() >= 380) {
+        const QRectF legend(width() - 190, 10, 180, 22);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(kSoftwareColor);
+        painter.drawRoundedRect(QRectF(legend.left(), legend.top() + 5, 14, 12), 2, 2);
+        painter.setBrush(kHardwareColor);
+        painter.drawRoundedRect(QRectF(legend.left() + 88, legend.top() + 5, 14, 12), 2, 2);
+        painter.setPen(kTextColor);
+        painter.drawText(QRectF(legend.left() + 18, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("软件"));
+        painter.drawText(QRectF(legend.left() + 106, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("硬件"));
+    }
 }
 
 bool GanttChartWidget::savePng(const QString &path) const

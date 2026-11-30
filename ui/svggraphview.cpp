@@ -4,6 +4,8 @@
 #include <QPainter>
 #include <QResizeEvent>
 #include <QSvgRenderer>
+#include <QShowEvent>
+#include <QTimer>
 #include <QWheelEvent>
 
 SvgGraphView::SvgGraphView(QWidget *parent)
@@ -19,7 +21,7 @@ SvgGraphView::SvgGraphView(QWidget *parent)
     setBackgroundBrush(Qt::white);
     setFrameShape(QFrame::NoFrame);
     setAlignment(Qt::AlignCenter);
-    setMinimumSize(320, 240);
+    setMinimumSize(120, 120);
 }
 
 SvgGraphView::~SvgGraphView()
@@ -49,6 +51,7 @@ bool SvgGraphView::loadSvg(const QByteArray &svg, QString *error)
     zoom_ = 1.0;
     autoFit_ = true;
     fitIfNeeded();
+    QTimer::singleShot(0, this, [this] { fitIfNeeded(); });
     return true;
 }
 
@@ -113,4 +116,11 @@ void SvgGraphView::resizeEvent(QResizeEvent *event)
 {
     QGraphicsView::resizeEvent(event);
     fitIfNeeded();
+}
+
+void SvgGraphView::showEvent(QShowEvent *event)
+{
+    QGraphicsView::showEvent(event);
+    if (autoFit_)
+        QTimer::singleShot(0, this, [this] { fitIfNeeded(); });
 }

@@ -207,9 +207,8 @@ CoreResult runHardwareSoftware(const std::string &title, const TaskSet &taskSet)
 
 } // namespace
 
-CoreResult runCoreAlgorithm(const std::string &id, const TaskSet &taskSet, std::string *error)
+static CoreResult runCoreAlgorithmImpl(const std::string &id, const TaskSet &taskSet, std::string *error)
 {
-    try {
         if (taskSet.taskCount <= 0) {
             if (error)
                 *error = "任务数量必须大于 0";
@@ -304,6 +303,13 @@ CoreResult runCoreAlgorithm(const std::string &id, const TaskSet &taskSet, std::
         if (error)
             *error = "未知算法：" + id;
         return {};
+}
+
+CoreResult runCoreAlgorithm(const std::string &id, const TaskSet &taskSet, std::string *error)
+{
+#if defined(__cpp_exceptions) || defined(__EXCEPTIONS) || defined(_CPPUNWIND)
+    try {
+        return runCoreAlgorithmImpl(id, taskSet, error);
     } catch (const std::exception &exception) {
         if (error)
             *error = std::string("算法执行失败：") + exception.what();
@@ -313,6 +319,9 @@ CoreResult runCoreAlgorithm(const std::string &id, const TaskSet &taskSet, std::
             *error = "算法执行失败（未知异常）";
         return {};
     }
+#else
+    return runCoreAlgorithmImpl(id, taskSet, error);
+#endif
 }
 
 } // namespace embedded

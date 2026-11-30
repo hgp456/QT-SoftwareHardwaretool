@@ -1,6 +1,7 @@
 #include "helpdialog.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -31,27 +32,30 @@ HelpDialog::HelpDialog(QWidget *parent)
     const QString collectionDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                                         + QStringLiteral("/help");
     QDir().mkpath(collectionDirectory);
-    const QString collectionFile = collectionDirectory + QStringLiteral("/Tool2.qhc");
+    const QString collectionFile = ensureCollection(&error);
 
     engine_ = new QHelpEngine(collectionFile, this);
     browser_ = new QTextBrowser(this);
     browser_->setOpenExternalLinks(true);
     browser_->setFrameShape(QFrame::NoFrame);
 
-    if (documentation.isEmpty()) {
+    if (documentation.isEmpty() || collectionFile.isEmpty()) {
         browser_->setHtml(QStringLiteral("<h2>帮助文档不可用</h2><p>%1</p>").arg(error.toHtmlEscaped()));
         root->addWidget(browser_, 1);
         return;
     }
 
     if (!engine_->setupData()) {
+        qWarning() << "QHelpEngine setupData failed:" << engine_->error();
         browser_->setHtml(QStringLiteral("<h2>帮助文档初始化失败</h2><p>%1</p>")
                               .arg(engine_->error().toHtmlEscaped()));
         root->addWidget(browser_, 1);
         return;
     }
 
-    if (!engine_->registerDocumentation(documentation)) {
+    const QStringList registered = engine_->registeredDocumentations();
+    if (registered.isEmpty() && !engine_->registerDocumentation(documentation)) {
+        qWarning() << "registerDocumentation failed:" << engine_->error();
         browser_->setHtml(QStringLiteral("<h2>帮助文档注册失败</h2><p>%1</p>")
                               .arg(engine_->error().toHtmlEscaped()));
         root->addWidget(browser_, 1);
@@ -78,19 +82,19 @@ HelpDialog::HelpDialog(QWidget *parent)
     connect(index, &QHelpIndexWidget::linkActivated, this,
             [this](const QUrl &link, const QString &) { browser_->setSource(link); });
 
+    ready_ = true;
     browser_->setHtml(QStringLiteral(
         "<h2>智能嵌入式系统课程工具</h2>"
         "<p>从左侧“目录”选择算法章节，或切换到“索引”搜索关键字。</p>"
         "<p>本手册同时包含 TaPSA、MuPPA、MMM、KL、HSPA 的算法说明和示例操作步骤。</p>"));
 }
 
-QString HelpDialog::ensureDocumentation(QString *error) const
+QString HelpDialog::copyResource(const QString &resource, const QString &fileName, QString *error)
 {
-    const QString resource = QStringLiteral(":/help/Tool2.qch");
     QFile bundled(resource);
     if (!bundled.open(QIODevice::ReadOnly)) {
         if (error)
-            *error = QStringLiteral("安装包中缺少帮助文档资源 %1").arg(resource);
+            *error = QStringLiteral("安装包中缺少帮助资源 %1").arg(resource);
         return {};
     }
 
@@ -102,10 +106,12 @@ QString HelpDialog::ensureDocumentation(QString *error) const
         return {};
     }
 
-    const QString target = directory + QStringLiteral("/Tool2.qch");
+    const QString target = directory + QLatin1Char('/') + fileName;
     const QFileInfo existing(target);
-    if (existing.exists() && existing.size() == bundled.size())
+    if (existing.exists() && existing.size() == bundled.size()) {
+        QFile::setPermissions(target, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
         return target;
+    }
 
     QFile output(target);
     if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -116,5 +122,16 @@ QString HelpDialog::ensureDocumentation(QString *error) const
 
     output.write(bundled.readAll());
     output.close();
+    QFile::setPermissions(target, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
     return target;
+}
+
+QString HelpDialog::ensureDocumentation(QString *error) const
+{
+    return copyResource(QStringLiteral(":/help/Tool2.qch"), QStringLiteral("Tool2.qch"), error);
+}
+
+QString HelpDialog::ensureCollection(QString *error) const
+{
+    return copyResource(QStringLiteral(":/help/Tool2.qhc"), QStringLiteral("Tool2.qhc"), error);
 }

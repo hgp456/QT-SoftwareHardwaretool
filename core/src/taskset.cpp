@@ -1,8 +1,11 @@
 #include "taskset.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <sstream>
+
+#ifndef EMBEDDED_CORE_NO_FILE_IO
+#include <fstream>
+#endif
 
 namespace embedded {
 namespace {
@@ -314,6 +317,7 @@ ParseResult parseTaskSetText(const std::string &text, InputMode mode)
     return result;
 }
 
+#ifndef EMBEDDED_CORE_NO_FILE_IO
 ParseResult parseTaskSetFile(const std::string &path, InputMode mode)
 {
     ParseResult result;
@@ -330,6 +334,14 @@ ParseResult parseTaskSetFile(const std::string &path, InputMode mode)
         result.error = path + "\n" + result.error;
     return result;
 }
+#else
+ParseResult parseTaskSetFile(const std::string &path, InputMode)
+{
+    ParseResult result;
+    result.error = "文件输入已禁用（EMBEDDED_CORE_NO_FILE_IO）：" + path;
+    return result;
+}
+#endif
 
 std::string inputModeName(InputMode mode)
 {

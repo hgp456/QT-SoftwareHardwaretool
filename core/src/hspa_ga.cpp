@@ -414,6 +414,8 @@ std::vector<Bitset>  hspa_ga::mutate(const std::vector<Bitset>& group) {
 
 int hspa_ga::geneticAlgorithm()
 {
+    Group.clear();
+    NewGroup.clear();
     GeneAlpha();
     std::random_device rd;  // Seed for the random number generator
     std::mt19937 gen(rd()); // Mersenne Twister engine for random numbers
@@ -782,16 +784,6 @@ int hspa_ga::geneticAlgorithm()
         ganttInfo[i].fpganumber=0;
     }
 
-
-
-    output+="Orange means it's done by software. Red means it's done by hardware.\n";
-    output+="SquareUsed:" +  std::to_string(squreUsed) + "\n" + "Runtime:" + std::to_string(runtime)+"\n";
-
-
-
-    return 0;
-
-
     return 0;
 }
 
@@ -830,10 +822,6 @@ int hspa_ga::GeneAlpha()
         }
     }
     Group.push_back(variables);
-   std::string test;
-   for (int i = 0; i < variables.size(); i++) {
-       test += std::to_string(variables[i]) + " ";
-   }
     return 0;
 }
 

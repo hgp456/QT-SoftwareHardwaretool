@@ -405,10 +405,8 @@ int haspa_hga::run()
         priHardware.push_back(tempNode);
     }
 
-//    QString a;
 //    for(int i=0;i<priHardware.size();i++)
 //    {
-//        a+=QString::number(priHardware[i]) + " ";
 //    }
 
 

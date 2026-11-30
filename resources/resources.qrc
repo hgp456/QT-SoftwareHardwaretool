@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>qss/app.qss</file>
         <file>help/Tool2.qch</file>
+        <file>help/Tool2.qhc</file>
         <file>samples/taspa.txt</file>
         <file>samples/muppa.txt</file>
         <file>samples/mmm.txt</file>

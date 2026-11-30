@@ -1,4 +1,5 @@
 #include "algorithmpage.h"
+#include "helpdialog.h"
 #include "mainwindow.h"
 #include "smoketest.h"
 
@@ -7,12 +8,16 @@
 #include <QFont>
 #include <QMetaObject>
 #include <QStyleFactory>
+#include <QTabWidget>
 #include <QTimer>
 
 int main(int argc, char *argv[])
 {
     bool smokeTest = false;
     bool runSample = false;
+    bool showGantt = false;
+    bool helpSmoke = false;
+    bool helpDemo = false;
     QString screenshotPath;
     QString pageId;
 
@@ -22,6 +27,12 @@ int main(int argc, char *argv[])
             smokeTest = true;
         } else if (argument == QStringLiteral("--demo")) {
             runSample = true;
+        } else if (argument == QStringLiteral("--gantt")) {
+            showGantt = true;
+        } else if (argument == QStringLiteral("--help-smoke")) {
+            helpSmoke = true;
+        } else if (argument == QStringLiteral("--help-demo")) {
+            helpDemo = true;
         } else if (argument == QStringLiteral("--page") && i + 1 < argc) {
             pageId = QString::fromLocal8Bit(argv[++i]);
         } else if (argument == QStringLiteral("--screenshot") && i + 1 < argc) {
@@ -53,6 +64,22 @@ int main(int argc, char *argv[])
     if (smokeTest)
         return runSmokeTest();
 
+    if (helpSmoke) {
+        HelpDialog dialog;
+        return dialog.isReady() ? 0 : 1;
+    }
+
+    if (helpDemo) {
+        auto *dialog = new HelpDialog;
+        dialog->show();
+        QTimer::singleShot(700, &app, [dialog, &app, screenshotPath] {
+            if (!screenshotPath.isEmpty())
+                dialog->grab().save(screenshotPath);
+            app.quit();
+        });
+        return app.exec();
+    }
+
     MainWindow window;
     window.show();
 
@@ -64,6 +91,15 @@ int main(int argc, char *argv[])
             if (AlgorithmPage *page = window.page(pageId.isEmpty() ? QStringLiteral("hspa") : pageId)) {
                 QMetaObject::invokeMethod(page, "loadSample", Qt::DirectConnection);
                 QMetaObject::invokeMethod(page, "runAlgorithm", Qt::DirectConnection);
+            }
+        });
+    }
+
+    if (showGantt) {
+        QTimer::singleShot(900, &window, [&window, pageId] {
+            if (AlgorithmPage *page = window.page(pageId.isEmpty() ? QStringLiteral("hspa") : pageId)) {
+                if (auto *tabs = page->findChild<QTabWidget *>())
+                    tabs->setCurrentIndex(1);
             }
         });
     }

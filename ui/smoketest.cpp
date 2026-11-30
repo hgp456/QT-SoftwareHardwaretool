@@ -25,6 +25,7 @@ int runSmokeTest()
         {"kl", ":/samples/kl.txt", embedded::InputMode::GraphPartition},
         {"hspa", ":/samples/hspa.txt", embedded::InputMode::HardwareSoftware},
         {"hspa-cp", ":/samples/hspa.txt", embedded::InputMode::HardwareSoftware},
+        {"hspa-ga", ":/samples/hspa.txt", embedded::InputMode::HardwareSoftware},
     };
 
     QTextStream out(stdout);

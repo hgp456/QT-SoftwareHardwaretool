@@ -8,6 +8,8 @@
 class QLabel;
 class QPlainTextEdit;
 class QScrollArea;
+class QSplitter;
+class QResizeEvent;
 class QTabWidget;
 class QStackedWidget;
 class GanttChartWidget;
@@ -27,10 +29,17 @@ private:
     void exportGraph();
     void exportGantt();
     void showDotSource();
+    void fitGanttToWidth();
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
 
     QLabel *titleLabel_ = nullptr;
     QLabel *subtitleLabel_ = nullptr;
     QStackedWidget *stack_ = nullptr;
+    QSplitter *content_ = nullptr;
     QTabWidget *tabs_ = nullptr;
     QPlainTextEdit *textEdit_ = nullptr;
     SvgGraphView *graphView_ = nullptr;

@@ -7,9 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(EMBEDDED_TOOL_BUILD_GUI "Build the Qt desktop application" ON)
-
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
+option(EMBEDDED_CORE_NO_FILE_IO "Disable std::ifstream input parsing in the portable core" OFF)
 
 set(EMBEDDED_CORE_SOURCES
     core/src/algorithm_runner.cpp
@@ -33,6 +31,10 @@ add_library(embedded_core STATIC ${EMBEDDED_CORE_SOURCES})
 target_include_directories(embedded_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
 target_compile_features(embedded_core PUBLIC cxx_std_17)
 
+if(EMBEDDED_CORE_NO_FILE_IO)
+    target_compile_definitions(embedded_core PUBLIC EMBEDDED_CORE_NO_FILE_IO)
+endif()
+
 if(MSVC)
     target_compile_options(embedded_core PRIVATE /W3 /permissive-)
 else()
@@ -45,6 +47,8 @@ target_link_libraries(core_cli PRIVATE embedded_core)
 
 if(EMBEDDED_TOOL_BUILD_GUI)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg SvgWidgets Help)
+    set(CMAKE_AUTOMOC ON)
+    set(CMAKE_AUTORCC ON)
     qt_standard_project_setup()
 
     set(EMBEDDED_GUI_SOURCES
@@ -113,6 +117,11 @@ if(BUILD_TESTING)
     if(EMBEDDED_TOOL_BUILD_GUI)
         add_test(NAME gui_smoke COMMAND embedded_design_tool --smoke-test)
         set_tests_properties(gui_smoke PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
+
+        add_test(NAME help_smoke COMMAND embedded_design_tool --help-smoke)
+        set_tests_properties(help_smoke PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         )
     endif()

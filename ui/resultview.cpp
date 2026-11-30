@@ -15,12 +15,16 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
+#include <QTimer>
 #include <QTextStream>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace {
 
@@ -51,14 +55,19 @@ ResultView::ResultView(QWidget *parent)
     titles->addWidget(subtitleLabel_);
     header->addLayout(titles);
     header->addStretch();
+    root->addLayout(header);
 
+    auto *toolbar = new QHBoxLayout;
+    toolbar->setContentsMargins(0, 0, 0, 0);
+    toolbar->setSpacing(8);
     auto *exportTextButton = makeButton(tr("导出结果"), this);
     auto *exportGraphButton = makeButton(tr("导出关系图"), this);
     auto *exportGanttButton = makeButton(tr("导出甘特图"), this);
-    header->addWidget(exportTextButton);
-    header->addWidget(exportGraphButton);
-    header->addWidget(exportGanttButton);
-    root->addLayout(header);
+    toolbar->addStretch();
+    toolbar->addWidget(exportTextButton);
+    toolbar->addWidget(exportGraphButton);
+    toolbar->addWidget(exportGanttButton);
+    root->addLayout(toolbar);
 
     stack_ = new QStackedWidget(this);
     root->addWidget(stack_, 1);
@@ -69,23 +78,23 @@ ResultView::ResultView(QWidget *parent)
     placeholder->setWordWrap(true);
     stack_->addWidget(placeholder);
 
-    auto *content = new QSplitter(Qt::Horizontal, this);
-    content->setChildrenCollapsible(false);
+    content_ = new QSplitter(Qt::Horizontal, this);
+    content_->setChildrenCollapsible(false);
 
-    textEdit_ = new QPlainTextEdit(content);
+    textEdit_ = new QPlainTextEdit(content_);
     textEdit_->setReadOnly(true);
     textEdit_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     textEdit_->setObjectName("resultText");
-    textEdit_->setMinimumWidth(220);
-    content->addWidget(textEdit_);
+    textEdit_->setMinimumWidth(180);
+    content_->addWidget(textEdit_);
 
-    tabs_ = new QTabWidget(content);
+    tabs_ = new QTabWidget(content_);
     tabs_->setDocumentMode(true);
-    content->addWidget(tabs_);
-    content->setStretchFactor(0, 2);
-    content->setStretchFactor(1, 3);
-    content->setSizes({320, 620});
-    stack_->addWidget(content);
+    content_->addWidget(tabs_);
+    content_->setStretchFactor(0, 2);
+    content_->setStretchFactor(1, 3);
+    content_->setSizes({280, 720});
+    stack_->addWidget(content_);
 
     // Graph page.
     graphPage_ = new QWidget(tabs_);
@@ -95,10 +104,16 @@ ResultView::ResultView(QWidget *parent)
 
     auto *graphTools = new QHBoxLayout;
     graphTools->setContentsMargins(0, 0, 0, 0);
-    auto *zoomOut = makeButton(tr("缩小"), graphPage_);
-    auto *zoomIn = makeButton(tr("放大"), graphPage_);
-    auto *fit = makeButton(tr("适应窗口"), graphPage_);
-    auto *dotSource = makeButton(tr("查看 DOT 源"), graphPage_);
+    auto *zoomOut = makeButton(tr("−"), graphPage_);
+    zoomOut->setToolTip(tr("缩小"));
+    zoomOut->setFixedWidth(34);
+    auto *zoomIn = makeButton(tr("+"), graphPage_);
+    zoomIn->setToolTip(tr("放大"));
+    zoomIn->setFixedWidth(34);
+    auto *fit = makeButton(tr("适应"), graphPage_);
+    fit->setToolTip(tr("适应窗口"));
+    auto *dotSource = makeButton(tr("DOT"), graphPage_);
+    dotSource->setToolTip(tr("查看 Graphviz DOT 源"));
     graphTools->addWidget(zoomOut);
     graphTools->addWidget(zoomIn);
     graphTools->addWidget(fit);
@@ -126,7 +141,8 @@ ResultView::ResultView(QWidget *parent)
     ganttTools->setContentsMargins(0, 0, 0, 0);
     auto *ganttZoomOut = makeButton(tr("缩小"), ganttPage_);
     auto *ganttZoomIn = makeButton(tr("放大"), ganttPage_);
-    auto *ganttFit = makeButton(tr("默认比例"), ganttPage_);
+    auto *ganttFit = makeButton(tr("适应"), ganttPage_);
+    ganttFit->setToolTip(tr("适应窗口宽度"));
     ganttTools->addWidget(ganttZoomOut);
     ganttTools->addWidget(ganttZoomIn);
     ganttTools->addWidget(ganttFit);
@@ -153,8 +169,13 @@ ResultView::ResultView(QWidget *parent)
     connect(ganttZoomOut, &QPushButton::clicked, this, [this] {
         ganttWidget_->setZoom(ganttWidget_->zoom() / 1.25);
     });
-    connect(ganttFit, &QPushButton::clicked, this, [this] {
-        ganttWidget_->setZoom(28.0);
+    connect(ganttFit, &QPushButton::clicked, this, &ResultView::fitGanttToWidth);
+
+    connect(tabs_, &QTabWidget::currentChanged, this, [this](int index) {
+        if (index == 0)
+            graphView_->fitToView();
+        if (index == 1)
+            fitGanttToWidth();
     });
 
     connect(exportTextButton, &QPushButton::clicked, this, &ResultView::exportText);
@@ -201,6 +222,10 @@ void ResultView::setResult(const ResultData &result)
     tabs_->setTabVisible(1, result.hasGantt());
     tabs_->setCurrentIndex(0);
     stack_->setCurrentIndex(1);
+    QTimer::singleShot(0, this, [this] {
+        graphView_->fitToView();
+        fitGanttToWidth();
+    });
 }
 
 void ResultView::clear()
@@ -273,6 +298,37 @@ void ResultView::exportGantt()
                         : ganttWidget_->savePng(path);
     if (!ok)
         QMessageBox::warning(this, tr("导出失败"), tr("无法写入图片文件。"));
+}
+
+void ResultView::fitGanttToWidth()
+{
+    if (!result_.hasGantt())
+        return;
+    const int available = ganttScroll_->viewport()->width() - 12;
+    const int endTime = std::max(1, result_.gantt.endTime);
+    if (available <= 60) {
+        QTimer::singleShot(60, this, &ResultView::fitGanttToWidth);
+        return;
+    }
+    // Left/right margins are part of the widget width, so subtract them.
+    const int plotWidth = std::max(40, available - 150);
+    ganttWidget_->setZoom(static_cast<double>(plotWidth) / endTime);
+}
+
+void ResultView::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (!content_)
+        return;
+    const Qt::Orientation orientation = width() < 760 ? Qt::Vertical : Qt::Horizontal;
+    if (content_->orientation() != orientation) {
+        content_->setOrientation(orientation);
+        content_->setSizes(orientation == Qt::Vertical ? QList<int>{180, 540} : QList<int>{280, 720});
+    }
+    QTimer::singleShot(0, this, [this] {
+        graphView_->fitToView();
+        fitGanttToWidth();
+    });
 }
 
 void ResultView::showDotSource()

@@ -1,5 +1,7 @@
 #include "kl.h"
 
+#include <cstdlib>
+#include <ctime>
 #include <string>
 
 namespace embedded {
