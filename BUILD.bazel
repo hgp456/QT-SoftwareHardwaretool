@@ -1,0 +1,100 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("//tools/qt:qt.bzl", "qt_moc", "qt_rcc")
+
+package(default_visibility = ["//visibility:public"])
+
+# ---------------------------------------------------------------------------
+# Portable C++ core (no Qt, no Boost, no Python). This is the target that can
+# be cross-compiled for the embedded release.
+# ---------------------------------------------------------------------------
+cc_library(
+    name = "core",
+    srcs = glob(
+        ["core/src/*.cpp"],
+        exclude = ["core/src/cli_main.cpp"],
+    ),
+    hdrs = glob(["core/include/*.h"]),
+    includes = ["core/include"],
+)
+
+cc_binary(
+    name = "core_cli",
+    srcs = ["core/src/cli_main.cpp"],
+    deps = [":core"],
+)
+
+# ---------------------------------------------------------------------------
+# Qt desktop shell.
+# ---------------------------------------------------------------------------
+qt_moc(
+    name = "moc_mainwindow",
+    hdr = "ui/mainwindow.h",
+)
+
+qt_moc(
+    name = "moc_algorithmpage",
+    hdr = "ui/algorithmpage.h",
+)
+
+qt_rcc(
+    name = "app_resources",
+    qrc = "resources/resources.qrc",
+    srcs = glob(
+        ["resources/**"],
+        exclude = ["resources/resources.qrc"],
+    ),
+)
+
+cc_library(
+    name = "gui",
+    srcs = [
+        "ui/algorithmpage.cpp",
+        "ui/ganttchartwidget.cpp",
+        "ui/graphvizhelper.cpp",
+        "ui/helpdialog.cpp",
+        "ui/mainwindow.cpp",
+        "ui/resultdata.cpp",
+        "ui/resultview.cpp",
+        "ui/smoketest.cpp",
+        "ui/svggraphview.cpp",
+        "ui/taskinputpanel.cpp",
+        ":app_resources",
+        ":moc_algorithmpage",
+        ":moc_mainwindow",
+    ],
+    hdrs = glob(["ui/*.h"]),
+    includes = ["ui"],
+    alwayslink = True,
+    deps = [
+        ":core",
+        "@qt//:QtHelp",
+        "@qt//:QtSvg",
+        "@qt//:QtSvgWidgets",
+        "@qt//:QtWidgets",
+    ],
+)
+
+cc_binary(
+    name = "embedded_design_tool",
+    srcs = ["ui/main.cpp"],
+    deps = [":gui"],
+)
+
+# ---------------------------------------------------------------------------
+# Headless tests. The GUI test forces the offscreen platform plugin.
+# ---------------------------------------------------------------------------
+cc_test(
+    name = "core_smoke",
+    srcs = ["core/src/cli_main.cpp"],
+    args = ["--smoke-test"],
+    data = glob(["resources/samples/*.txt"]),
+    deps = [":core"],
+)
+
+cc_test(
+    name = "gui_smoke",
+    srcs = ["ui/main.cpp"],
+    args = ["--smoke-test"],
+    env = {"QT_QPA_PLATFORM": "offscreen"},
+    deps = [":gui"],
+)

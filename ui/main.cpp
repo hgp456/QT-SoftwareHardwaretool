@@ -1,0 +1,79 @@
+#include "algorithmpage.h"
+#include "mainwindow.h"
+#include "smoketest.h"
+
+#include <QApplication>
+#include <QFile>
+#include <QFont>
+#include <QMetaObject>
+#include <QStyleFactory>
+#include <QTimer>
+
+int main(int argc, char *argv[])
+{
+    bool smokeTest = false;
+    bool runSample = false;
+    QString screenshotPath;
+    QString pageId;
+
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QStringLiteral("--smoke-test")) {
+            smokeTest = true;
+        } else if (argument == QStringLiteral("--demo")) {
+            runSample = true;
+        } else if (argument == QStringLiteral("--page") && i + 1 < argc) {
+            pageId = QString::fromLocal8Bit(argv[++i]);
+        } else if (argument == QStringLiteral("--screenshot") && i + 1 < argc) {
+            screenshotPath = QString::fromLocal8Bit(argv[++i]);
+        }
+    }
+
+    if (smokeTest || !screenshotPath.isEmpty())
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+    QApplication app(argc, argv);
+
+    QApplication::setApplicationName(QStringLiteral("智能嵌入式系统课程工具"));
+    QApplication::setApplicationDisplayName(QStringLiteral("智能嵌入式系统课程工具"));
+    QApplication::setOrganizationName(QStringLiteral("ECNU"));
+    QApplication::setApplicationVersion(QStringLiteral("0.2.0"));
+
+    QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+
+    QFont font = QApplication::font();
+    font.setPointSizeF(font.pointSizeF() + 0.5);
+    QApplication::setFont(font);
+
+    QFile style(QStringLiteral(":/qss/app.qss"));
+    if (style.open(QIODevice::ReadOnly | QIODevice::Text))
+        app.setStyleSheet(QString::fromUtf8(style.readAll()));
+
+    if (smokeTest)
+        return runSmokeTest();
+
+    MainWindow window;
+    window.show();
+
+    if (!pageId.isEmpty())
+        window.showPage(pageId);
+
+    if (runSample) {
+        QTimer::singleShot(120, &window, [&window, pageId] {
+            if (AlgorithmPage *page = window.page(pageId.isEmpty() ? QStringLiteral("hspa") : pageId)) {
+                QMetaObject::invokeMethod(page, "loadSample", Qt::DirectConnection);
+                QMetaObject::invokeMethod(page, "runAlgorithm", Qt::DirectConnection);
+            }
+        });
+    }
+
+    if (!screenshotPath.isEmpty()) {
+        QTimer::singleShot(1800, &app, [&window, &app, screenshotPath] {
+            window.grab().save(screenshotPath);
+            app.quit();
+        });
+    }
+
+    return app.exec();
+}

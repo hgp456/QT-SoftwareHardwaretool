@@ -1,0 +1,10 @@
+module(
+    name = "embedded_design_tool",
+    version = "0.2.0",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.17")
+
+# Qt 6 is discovered from the local SDK by tools/qt/configure.bzl.
+qt_repository = use_repo_rule("//tools/qt:configure.bzl", "qt_repository")
+qt_repository(name = "qt")

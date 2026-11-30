@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qss/app.qss</file>
+        <file>help/Tool2.qch</file>
+        <file>samples/taspa.txt</file>
+        <file>samples/muppa.txt</file>
+        <file>samples/mmm.txt</file>
+        <file>samples/kl.txt</file>
+        <file>samples/hspa.txt</file>
+        <file>images/logo.ico</file>
+    </qresource>
+</RCC>

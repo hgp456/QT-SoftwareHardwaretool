@@ -1,164 +1,119 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.21)
 
-project(test VERSION 0.1 LANGUAGES CXX)
-
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
+project(EmbeddedDesignTool VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(EMBEDDED_TOOL_BUILD_GUI "Build the Qt desktop application" ON)
 
-#set(BOOST_ROOT C:/Boost)
-#set(Boost_LIBRARY_DIRS c:/Boost/lib)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
-
-# Add Boost include directory
-## add you Boost Version Here
-link_directories(C:/Boost)
-include_directories(C:/Boost/include/boost-1\_84)
-
-find_package(Qt6 REQUIRED COMPONENTS Help)
-find_package(Qt6 COMPONENTS Svg REQUIRED)
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets LinguistTools Svg)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets LinguistTools SvgWidgets)
-find_package(PythonLibs REQUIRED)
-find_package(Python COMPONENTS NumPy REQUIRED)
-include_directories(${PYTHON_INCLUDE_DIRS})
-#find_package(Boost  REQUIRED#[[
-       #      COMPONENTS system filesystem thread)]]
-
-
-qt6_add_resources(qrc_FILES res.qrc)
-
-
-
-set(TS_FILES test_en_US.ts)
-
-set(PROJECT_SOURCES
-        source/main.cpp
-        source/mainwindow.cpp
-        inc/mainwindow.h
-        source/mainwindow.ui
-        source/taspa.cpp
-        inc/taspa.h
-        source/tasparesult.cpp
-        inc/tasparesult.h
-        source/tasparesult.ui
-        source/muppa.cpp
-        inc/muppa.h
-        source/mupparesult.ui
-        source/mupparesult.cpp
-        inc/mupparesult.h
-        source/mmm.cpp
-        inc/mmm.h
-        source/mmmresult.ui
-        source/mmmresult.cpp
-        inc/mmmresult.h
-        inc/matplotlibcpp.h
-        source/ganntplot.cpp
-        inc/ganntplot.h
-        source/kl.cpp
-        inc/kl.h
-        source/klresult.ui
-        source/klresult.cpp
-        inc/klresult.h
-        inc/haspa.h
-        source/haspa.cpp
-        source/gchs_hspa.cpp
-        inc/gchs_hspa.h
-        source/haspa_hg.cpp
-        inc/haspa_hg.h
-        source/haspa_hga.cpp
-        inc/haspa_hga.h
-        source/haspa_ahg.cpp
-        inc/haspa_ahg.h
-        source/haspa_criticalpath.cpp
-        inc/haspa_criticalpath.h
-        source/eshc.cpp
-        inc/eshc.h
-        source/hspa_ga.cpp
-        inc/hspa_ga.h
-        source/hasparesult.cpp
-        source/hasparesult.ui
-        inc/hasparesult.h
-        source/haspacpresult.cpp
-        inc/haspacpresult.h
-        source/haspacpresult.ui
-        source/haspagaresult.cpp
-        inc/haspagaresult.h
-        source/haspagaresult.ui
-        ${TS_FILES}
-        # logo.rc
-        images/logo.ico
-        source/assistant.cpp
-        source/TrfficSign.cpp
-        inc/TrafficSign.h
-        inc/assistant.h
+set(EMBEDDED_CORE_SOURCES
+    core/src/algorithm_runner.cpp
+    core/src/eshc.cpp
+    core/src/gchs_hspa.cpp
+    core/src/haspa.cpp
+    core/src/haspa_ahg.cpp
+    core/src/haspa_criticalpath.cpp
+    core/src/haspa_hg.cpp
+    core/src/haspa_hga.cpp
+    core/src/hspa_ga.cpp
+    core/src/kl.cpp
+    core/src/mmm.cpp
+    core/src/muppa.cpp
+    core/src/taspa.cpp
+    core/src/taskset.cpp
 )
 
+# Portable algorithm library: no Qt, no Boost, no Python.
+add_library(embedded_core STATIC ${EMBEDDED_CORE_SOURCES})
+target_include_directories(embedded_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core/include)
+target_compile_features(embedded_core PUBLIC cxx_std_17)
 
-set(app_icon_resource_windows "${CMAKE_CURRENT_SOURCE_DIR}/logo.rc")
-
-
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(test
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
-        ${app_icon_resource_windows}
-    )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET test APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
-
-    qt_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
+if(MSVC)
+    target_compile_options(embedded_core PRIVATE /W3 /permissive-)
 else()
-    if(ANDROID)
-        add_library(test SHARED
-            ${PROJECT_SOURCES}
-            ${qrc_FILES}
-            # logo.rc
-        )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(test
-            ${PROJECT_SOURCES}
-            ${qrc_FILES}
-            logo.rc
-        )
-    endif()
-
-    qt5_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
+    target_compile_options(embedded_core PRIVATE -Wall -Wextra)
 endif()
 
-target_include_directories(${PROJECT_NAME} PRIVATE
-    "${CMAKE_SOURCE_DIR}/inc")
+# Headless executable for embedded / CI use.
+add_executable(core_cli core/src/cli_main.cpp)
+target_link_libraries(core_cli PRIVATE embedded_core)
 
-target_link_libraries(test PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Svg Qt6::SvgWidgets  Qt6::Help)
-target_link_libraries(test PRIVATE ${PYTHON_LIBRARIES} Python::NumPy ${Boost_LIBRARIES})
+if(EMBEDDED_TOOL_BUILD_GUI)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg SvgWidgets Help)
+    qt_standard_project_setup()
 
+    set(EMBEDDED_GUI_SOURCES
+        ui/main.cpp
+        ui/mainwindow.cpp
+        ui/mainwindow.h
+        ui/algorithmpage.cpp
+        ui/algorithmpage.h
+        ui/taskinputpanel.cpp
+        ui/taskinputpanel.h
+        ui/resultview.cpp
+        ui/resultview.h
+        ui/resultdata.cpp
+        ui/resultdata.h
+        ui/svggraphview.cpp
+        ui/svggraphview.h
+        ui/ganttchartwidget.cpp
+        ui/ganttchartwidget.h
+        ui/graphvizhelper.cpp
+        ui/graphvizhelper.h
+        ui/helpdialog.cpp
+        ui/helpdialog.h
+        ui/smoketest.cpp
+        ui/smoketest.h
+        resources/resources.qrc
+    )
 
-target_compile_definitions(test PUBLIC
-    SRCDIR="${CMAKE_CURRENT_SOURCE_DIR}/"
-)
+    qt_add_executable(embedded_design_tool ${EMBEDDED_GUI_SOURCES})
+    target_link_libraries(embedded_design_tool PRIVATE
+        embedded_core
+        Qt6::Widgets
+        Qt6::Svg
+        Qt6::SvgWidgets
+        Qt6::Help
+    )
 
-set_target_properties(test PROPERTIES
-    MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-    MACOSX_BUNDLE TRUE
-    WIN32_EXECUTABLE TRUE
-)
+    if(WIN32)
+        target_sources(embedded_design_tool PRIVATE logo.rc)
+    endif()
 
-install(TARGETS test
-    BUNDLE DESTINATION .
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    set_target_properties(embedded_design_tool PROPERTIES
+        WIN32_EXECUTABLE TRUE
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_GUI_IDENTIFIER "edu.ecnu.embedded.design.tool"
+        MACOSX_BUNDLE_BUNDLE_NAME "智能嵌入式系统课程工具"
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+    )
+
+    install(TARGETS embedded_design_tool
+        BUNDLE DESTINATION .
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+endif()
+
+install(TARGETS embedded_core core_cli
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(test)
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME core_smoke
+        COMMAND core_cli --smoke-test --samples ${CMAKE_CURRENT_SOURCE_DIR}/resources/samples)
+
+    if(EMBEDDED_TOOL_BUILD_GUI)
+        add_test(NAME gui_smoke COMMAND embedded_design_tool --smoke-test)
+        set_tests_properties(gui_smoke PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        )
+    endif()
 endif()

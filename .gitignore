@@ -71,3 +71,7 @@ CMakeLists.txt.user*
 *.dll
 *.exe
 
+
+# Bazel
+/bazel-*
+.bazel/

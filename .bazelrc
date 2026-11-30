@@ -1,0 +1,5 @@
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
+build --enable_platform_specific_config
+build --verbose_failures
+test --test_output=errors

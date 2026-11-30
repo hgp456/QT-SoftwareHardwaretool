@@ -1,0 +1,120 @@
+#include "helpdialog.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHelpContentWidget>
+#include <QHelpEngine>
+#include <QHelpIndexWidget>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QSplitter>
+#include <QStandardPaths>
+#include <QTabWidget>
+#include <QTextBrowser>
+#include <QVBoxLayout>
+
+HelpDialog::HelpDialog(QWidget *parent)
+    : QDialog(parent)
+{
+    setWindowTitle(QStringLiteral("使用手册"));
+    resize(1060, 720);
+
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(12, 12, 12, 12);
+    root->setSpacing(8);
+
+    QString error;
+    const QString documentation = ensureDocumentation(&error);
+
+    const QString collectionDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                                        + QStringLiteral("/help");
+    QDir().mkpath(collectionDirectory);
+    const QString collectionFile = collectionDirectory + QStringLiteral("/Tool2.qhc");
+
+    engine_ = new QHelpEngine(collectionFile, this);
+    browser_ = new QTextBrowser(this);
+    browser_->setOpenExternalLinks(true);
+    browser_->setFrameShape(QFrame::NoFrame);
+
+    if (documentation.isEmpty()) {
+        browser_->setHtml(QStringLiteral("<h2>帮助文档不可用</h2><p>%1</p>").arg(error.toHtmlEscaped()));
+        root->addWidget(browser_, 1);
+        return;
+    }
+
+    if (!engine_->setupData()) {
+        browser_->setHtml(QStringLiteral("<h2>帮助文档初始化失败</h2><p>%1</p>")
+                              .arg(engine_->error().toHtmlEscaped()));
+        root->addWidget(browser_, 1);
+        return;
+    }
+
+    if (!engine_->registerDocumentation(documentation)) {
+        browser_->setHtml(QStringLiteral("<h2>帮助文档注册失败</h2><p>%1</p>")
+                              .arg(engine_->error().toHtmlEscaped()));
+        root->addWidget(browser_, 1);
+        return;
+    }
+
+    auto *splitter = new QSplitter(Qt::Horizontal, this);
+    auto *tabs = new QTabWidget(splitter);
+    tabs->setDocumentMode(true);
+
+    auto *content = engine_->contentWidget();
+    auto *index = engine_->indexWidget();
+    tabs->addTab(content, QStringLiteral("目录"));
+    tabs->addTab(index, QStringLiteral("索引"));
+    splitter->addWidget(tabs);
+    splitter->addWidget(browser_);
+    splitter->setStretchFactor(0, 0);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({280, 760});
+    root->addWidget(splitter, 1);
+
+    connect(content, &QHelpContentWidget::linkActivated, this,
+            [this](const QUrl &link) { browser_->setSource(link); });
+    connect(index, &QHelpIndexWidget::linkActivated, this,
+            [this](const QUrl &link, const QString &) { browser_->setSource(link); });
+
+    browser_->setHtml(QStringLiteral(
+        "<h2>智能嵌入式系统课程工具</h2>"
+        "<p>从左侧“目录”选择算法章节，或切换到“索引”搜索关键字。</p>"
+        "<p>本手册同时包含 TaPSA、MuPPA、MMM、KL、HSPA 的算法说明和示例操作步骤。</p>"));
+}
+
+QString HelpDialog::ensureDocumentation(QString *error) const
+{
+    const QString resource = QStringLiteral(":/help/Tool2.qch");
+    QFile bundled(resource);
+    if (!bundled.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = QStringLiteral("安装包中缺少帮助文档资源 %1").arg(resource);
+        return {};
+    }
+
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                              + QStringLiteral("/help");
+    if (!QDir().mkpath(directory)) {
+        if (error)
+            *error = QStringLiteral("无法创建帮助文档目录：%1").arg(directory);
+        return {};
+    }
+
+    const QString target = directory + QStringLiteral("/Tool2.qch");
+    const QFileInfo existing(target);
+    if (existing.exists() && existing.size() == bundled.size())
+        return target;
+
+    QFile output(target);
+    if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error)
+            *error = QStringLiteral("无法写入帮助文档：%1").arg(output.errorString());
+        return {};
+    }
+
+    output.write(bundled.readAll());
+    output.close();
+    return target;
+}
