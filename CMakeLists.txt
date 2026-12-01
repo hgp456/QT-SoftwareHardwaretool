@@ -46,7 +46,7 @@ add_executable(core_cli core/src/cli_main.cpp)
 target_link_libraries(core_cli PRIVATE embedded_core)
 
 if(EMBEDDED_TOOL_BUILD_GUI)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg SvgWidgets Help)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg SvgWidgets Help)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTORCC ON)
     qt_standard_project_setup()

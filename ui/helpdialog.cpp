@@ -53,10 +53,12 @@ HelpDialog::HelpDialog(QWidget *parent)
         return;
     }
 
+    // The prebuilt collection already registers its namespace. Avoid calling
+    // registerDocumentation() here so the same code works across Qt 6.4 and
+    // newer Qt versions with different return types.
     const QStringList registered = engine_->registeredDocumentations();
-    if (registered.isEmpty() && !engine_->registerDocumentation(documentation)) {
-        qWarning() << "registerDocumentation failed:" << engine_->error();
-        browser_->setHtml(QStringLiteral("<h2>帮助文档注册失败</h2><p>%1</p>")
+    if (registered.isEmpty()) {
+        browser_->setHtml(QStringLiteral("<h2>帮助文档未注册</h2><p>%1</p>")
                               .arg(engine_->error().toHtmlEscaped()));
         root->addWidget(browser_, 1);
         return;

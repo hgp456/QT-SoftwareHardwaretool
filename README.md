@@ -48,7 +48,7 @@ embedded::CoreResult result = embedded::runCoreAlgorithm("hspa", taskSet, &error
 ### 依赖
 
 - C++17 编译器
-- Qt 6.5+（仅桌面端；需要 Widgets、Svg、SvgWidgets、Help）
+- Qt 6.4+（仅桌面端；需要 Widgets、Svg、SvgWidgets、Help；Ubuntu 24.04 的 Qt 6.4.2 可用）
 - Graphviz（可选，仅用于桌面端关系图渲染；缺失时文本结果和甘特图仍可用）
 
 不再需要 Boost、Python、matplotlib、numpy、seaborn。
@@ -73,6 +73,12 @@ bazel run   //:embedded_design_tool
 | `//:core` | 纯 C++ 静态库，嵌入式版本直接链接 |
 | `//:core_cli` | 无 Qt 的命令行入口 |
 | `//:embedded_design_tool` | Qt 桌面程序 |
+
+Ubuntu 24.04 依赖：
+
+```bash
+sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools graphviz
+```
 
 ### CMake（保留）
 
