@@ -66,6 +66,8 @@ if(EMBEDDED_TOOL_BUILD_GUI)
         ui/resultview.h
         ui/resultdata.cpp
         ui/resultdata.h
+        ui/resultsummary.cpp
+        ui/resultsummary.h
         ui/svggraphview.cpp
         ui/svggraphview.h
         ui/ganttchartwidget.cpp

@@ -14,6 +14,7 @@ class QTabWidget;
 class QStackedWidget;
 class GanttChartWidget;
 class SvgGraphView;
+class ResultSummary;
 
 /** Unified result panel replacing the nine per-algorithm result windows. */
 class ResultView : public QWidget
@@ -44,6 +45,8 @@ private:
     QSplitter *content_ = nullptr;
     QTabWidget *tabs_ = nullptr;
     QPlainTextEdit *textEdit_ = nullptr;
+    QStackedWidget *textStack_ = nullptr;
+    ResultSummary *summaryView_ = nullptr;
     QWidget *textPanel_ = nullptr;
     SvgGraphView *graphView_ = nullptr;
     GanttChartWidget *ganttWidget_ = nullptr;

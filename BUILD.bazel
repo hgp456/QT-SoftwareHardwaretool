@@ -55,6 +55,7 @@ cc_library(
         "ui/helpdialog.cpp",
         "ui/mainwindow.cpp",
         "ui/resultdata.cpp",
+        "ui/resultsummary.cpp",
         "ui/resultview.cpp",
         "ui/smoketest.cpp",
         "ui/svggraphview.cpp",

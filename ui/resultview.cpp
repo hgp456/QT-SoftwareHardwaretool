@@ -2,6 +2,7 @@
 
 #include "ganttchartwidget.h"
 #include "graphvizhelper.h"
+#include "resultsummary.h"
 #include "svggraphview.h"
 #include "theme.h"
 
@@ -21,6 +22,7 @@
 #include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QButtonGroup>
 #include <QStyle>
 #include <QTabWidget>
 #include <QTimer>
@@ -125,15 +127,41 @@ ResultView::ResultView(QWidget *parent)
     outputRow->addWidget(copyButton);
     textLayout->addLayout(outputRow);
 
-    textEdit_ = new QPlainTextEdit(textPanel_);
+    auto *viewToggle = new QButtonGroup(textPanel_);
+    auto *structuredButton = new QPushButton(QStringLiteral("结构化"), textPanel_);
+    auto *rawButton = new QPushButton(QStringLiteral("原文"), textPanel_);
+    for (QPushButton *button : {structuredButton, rawButton}) {
+        button->setObjectName(QStringLiteral("consoleToggle"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        viewToggle->addButton(button);
+    }
+    structuredButton->setChecked(true);
+    outputRow->addWidget(structuredButton);
+    outputRow->addWidget(rawButton);
+    outputRow->addSpacing(6);
+
+    textStack_ = new QStackedWidget(textPanel_);
+    summaryView_ = new ResultSummary(textStack_);
+    textEdit_ = new QPlainTextEdit(textStack_);
     textEdit_->setReadOnly(true);
     textEdit_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     textEdit_->setObjectName("resultText");
     textEdit_->setLineWrapMode(QPlainTextEdit::NoWrap);
     textEdit_->setMinimumHeight(140);
-    textLayout->addWidget(textEdit_, 1);
+    textStack_->addWidget(summaryView_);
+    textStack_->addWidget(textEdit_);
+    textLayout->addWidget(textStack_, 1);
+    connect(structuredButton, &QPushButton::toggled, this, [this](bool on) {
+        if (on)
+            textStack_->setCurrentWidget(summaryView_);
+    });
+    connect(rawButton, &QPushButton::toggled, this, [this](bool on) {
+        if (on)
+            textStack_->setCurrentWidget(textEdit_);
+    });
     textPanel_->setMinimumHeight(160);
-    textPanel_->setMaximumHeight(280);
+    textPanel_->setMaximumHeight(360);
     content_->addWidget(textPanel_);
 
     tabs_ = new QTabWidget(content_);
@@ -141,7 +169,7 @@ ResultView::ResultView(QWidget *parent)
     content_->addWidget(tabs_);
     content_->setStretchFactor(0, 0);
     content_->setStretchFactor(1, 1);
-    content_->setSizes({180, 580});
+    content_->setSizes({300, 460});
     stack_->addWidget(content_);
 
     // Graph page.
@@ -249,8 +277,19 @@ void ResultView::setResult(const ResultData &result)
     statusChip_->setProperty("state", QStringLiteral("done"));
     statusChip_->style()->unpolish(statusChip_);
     statusChip_->style()->polish(statusChip_);
-    textEdit_->setPlainText(result.text.isEmpty() ? tr("（该算法没有返回文本结果）") : result.text);
+    const QString rawText = result.text.isEmpty() ? tr("（该算法没有返回文本结果）") : result.text;
+    textEdit_->setPlainText(rawText);
+    summaryView_->setText(rawText);
     consoleMeta_->setText(tr("%1 行").arg(result.text.isEmpty() ? 0 : result.text.count(QLatin1Char('\n')) + 1));
+    QTimer::singleShot(0, this, [this] {
+        if (!content_)
+            return;
+        const int maxHeight = content_->width() > 700 ? 230 : 340;
+        const int height = qBound(160, summaryView_->preferredHeight() + 52, maxHeight);
+        content_->setSizes({height, qMax(200, content_->height() - height)});
+        graphView_->fitToView();
+        fitGanttToWidth();
+    });
 
     graphStatus_->hide();
     graphStatus_->clear();
@@ -292,6 +331,7 @@ void ResultView::clear()
     graphView_->clearSvg();
     ganttWidget_->setData({});
     textEdit_->clear();
+    summaryView_->clear();
     consoleMeta_->setText(tr("0 行"));
     titleLabel_->setText(tr("运行结果"));
     subtitleLabel_->setText(tr("导入或填写任务数据后点击“运行”"));
@@ -380,9 +420,10 @@ void ResultView::fitGanttToWidth()
 void ResultView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    if (content_) {
+    if (content_->width() > 700)
         content_->setSizes({180, 600});
-    }
+    else
+        content_->setSizes({300, 460});
     QTimer::singleShot(0, this, [this] {
         graphView_->fitToView();
         fitGanttToWidth();

@@ -626,3 +626,128 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
     background: transparent;
 }
+
+/* Structured result report */
+QWidget#consolePanel {
+    background: #FCFBF7;
+    border: 1px solid #E2DDD1;
+}
+
+QLabel#consoleMeta {
+    color: #7C877F;
+}
+
+QPushButton#consoleButton {
+    background: transparent;
+    color: #4C5A52;
+    border: 1px solid #D5D0C3;
+}
+
+QPushButton#consoleButton:hover {
+    background: #F1EDE2;
+    color: #18231F;
+}
+
+QPushButton#consoleToggle {
+    background: transparent;
+    color: #7C877F;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+QPushButton#consoleToggle:hover {
+    color: #18231F;
+    background: #F1EDE2;
+}
+
+QPushButton#consoleToggle:checked {
+    color: #FFF7F0;
+    background: #B85C38;
+    border-color: #B85C38;
+}
+
+QScrollArea#summaryScroll,
+QWidget#summaryContent {
+    background: transparent;
+    border: none;
+}
+
+QFrame[summaryMetric="true"] {
+    background: #F6F2E8;
+    border: 1px solid #E7E2D6;
+    border-radius: 8px;
+}
+
+QLabel#metricValue {
+    color: #B85C38;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+QLabel#metricLabel {
+    color: #7C877F;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+QFrame[summaryGroup="true"] {
+    background: #FCFBF7;
+    border: 1px solid #E2DDD1;
+    border-radius: 8px;
+}
+
+QLabel#groupTitle {
+    color: #18231F;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+QLabel#busyPill {
+    background: #F8EDE7;
+    color: #B85C38;
+    border: 1px solid #EBC4B5;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 9px;
+}
+
+QProgressBar#busyBar {
+    background: #E8E3D7;
+    border: none;
+    border-radius: 3px;
+}
+
+QProgressBar#busyBar::chunk {
+    background: #B85C38;
+    border-radius: 3px;
+}
+
+QLabel#taskChip {
+    background: #F1EDE2;
+    color: #18231F;
+    border: 1px solid #E2DDD1;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 10px;
+}
+
+QFrame[summaryNotes="true"] {
+    background: #F6F2E8;
+    border: 1px dashed #DDD8CB;
+    border-radius: 8px;
+}
+
+QLabel#summaryNote {
+    color: #6D7A73;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 10px;
+}
