@@ -16,6 +16,18 @@
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
+namespace {
+
+QString helpDirectory()
+{
+    QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (base.isEmpty())
+        base = QDir::tempPath() + QStringLiteral("/embedded-design-tool");
+    return base + QStringLiteral("/help");
+}
+
+} // namespace
+
 HelpDialog::HelpDialog(QWidget *parent)
     : QDialog(parent)
 {
@@ -29,8 +41,7 @@ HelpDialog::HelpDialog(QWidget *parent)
     QString error;
     const QString documentation = ensureDocumentation(&error);
 
-    const QString collectionDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                                        + QStringLiteral("/help");
+    const QString collectionDirectory = helpDirectory();
     QDir().mkpath(collectionDirectory);
     const QString collectionFile = ensureCollection(&error);
 
@@ -100,8 +111,7 @@ QString HelpDialog::copyResource(const QString &resource, const QString &fileNam
         return {};
     }
 
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                              + QStringLiteral("/help");
+    const QString directory = helpDirectory();
     if (!QDir().mkpath(directory)) {
         if (error)
             *error = QStringLiteral("无法创建帮助文档目录：%1").arg(directory);
