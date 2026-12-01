@@ -1,4 +1,5 @@
 #include "taskinputpanel.h"
+#include "theme.h"
 
 #include <QAbstractItemView>
 #include <QAbstractSpinBox>
@@ -41,7 +42,7 @@ void setItem(QTableWidget *table, int row, int column, const QString &text, bool
 
 QString matrixText(int value)
 {
-    return value == 0 ? QString() : QString::number(value);
+    return QString::number(value);
 }
 
 } // namespace
@@ -52,12 +53,33 @@ TaskInputPanel::TaskInputPanel(QWidget *parent)
     setObjectName(QStringLiteral("taskInputPanel"));
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(14);
+    root->setSpacing(10);
+
+    paramStrip_ = new QFrame(this);
+    paramStrip_->setObjectName(QStringLiteral("paramStrip"));
+    auto *stripLayout = new QVBoxLayout(paramStrip_);
+    stripLayout->setContentsMargins(14, 10, 14, 10);
+    stripLayout->setSpacing(8);
+
+    auto *stripHeader = new QHBoxLayout;
+    stripHeader->setContentsMargins(0, 0, 0, 0);
+    stripHeader->setSpacing(8);
+    stripHeader->addWidget(makePinStrip(5, paramStrip_));
+    auto *section = new QLabel(QStringLiteral("任务集"), paramStrip_);
+    section->setObjectName(QStringLiteral("sectionTitle"));
+    stripHeader->addWidget(section);
+    stripHeader->addStretch();
+    countLabel_ = new QLabel(paramStrip_);
+    countLabel_->setObjectName(QStringLiteral("countChip"));
+    countLabel_->setText(QStringLiteral("0 个任务"));
+    stripHeader->addWidget(countLabel_);
+    stripLayout->addLayout(stripHeader);
 
     paramRow_ = new QHBoxLayout;
     paramRow_->setContentsMargins(0, 0, 0, 0);
-    paramRow_->setSpacing(10);
-    root->addLayout(paramRow_);
+    paramRow_->setSpacing(6);
+    stripLayout->addLayout(paramRow_);
+    root->addWidget(paramStrip_);
 
     coreCount_ = makeSpinTile(QStringLiteral("调度核心"), 1, 128, 2);
     fpgaCount_ = makeSpinTile(QStringLiteral("FPGA 通道"), 0, 128, 1);
@@ -65,11 +87,13 @@ TaskInputPanel::TaskInputPanel(QWidget *parent)
     modulesNum_ = makeSpinTile(QStringLiteral("模块数量"), 1, 256, 3);
     maxTasks_ = makeSpinTile(QStringLiteral("模块最大任务数"), 1, 256, 4);
     areaConstraint_ = makeSpinTile(QStringLiteral("面积约束"), 0, 1000000, 0);
+    countLabel_->setText(QStringLiteral("%1 个任务").arg(taskCount_.spin->value()));
 
     link_.frame = new QFrame(this);
     link_.frame->setProperty("tile", true);
+    link_.frame->setMinimumWidth(118);
     auto *linkLayout = new QVBoxLayout(link_.frame);
-    linkLayout->setContentsMargins(12, 8, 12, 8);
+    linkLayout->setContentsMargins(10, 8, 10, 8);
     linkLayout->setSpacing(2);
     auto *linkLabel = new QLabel(QStringLiteral("划分方式"), link_.frame);
     linkLabel->setObjectName(QStringLiteral("tileLabel"));
@@ -79,6 +103,8 @@ TaskInputPanel::TaskInputPanel(QWidget *parent)
     link_.combo->addItem(QStringLiteral("单链接"), static_cast<int>(embedded::PartitionLink::Single));
     link_.combo->addItem(QStringLiteral("全链接"), static_cast<int>(embedded::PartitionLink::Full));
     link_.combo->addItem(QStringLiteral("均链接"), static_cast<int>(embedded::PartitionLink::Average));
+    link_.combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    link_.combo->setMinimumWidth(92);
     linkLayout->addWidget(link_.combo);
 
     paramRow_->addWidget(coreCount_.frame);
@@ -97,12 +123,9 @@ TaskInputPanel::TaskInputPanel(QWidget *parent)
     tabs_->addTab(makeMatrixTab(), QStringLiteral("通信矩阵"));
     root->addWidget(tabs_, 1);
 
-    hint_ = new QLabel(this);
-    hint_->setObjectName(QStringLiteral("mutedLabel"));
-    hint_->setWordWrap(true);
-    root->addWidget(hint_);
-
     connect(taskCount_.spin, &QSpinBox::valueChanged, this, [this](int value) {
+        if (countLabel_)
+            countLabel_->setText(QStringLiteral("%1 个任务").arg(value));
         resizeTables(value, true);
     });
 
@@ -129,6 +152,8 @@ TaskInputPanel::Tile TaskInputPanel::makeSpinTile(const QString &label, int mini
     tile.spin->setValue(value);
     tile.spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
     tile.spin->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    tile.spin->setMinimumWidth(0);
+    tile.spin->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     tile.spin->setCursor(Qt::IBeamCursor);
     tile.spin->setToolTip(QStringLiteral("点击数字直接编辑"));
     layout->addWidget(tile.spin);
@@ -152,15 +177,12 @@ QWidget *TaskInputPanel::makeTaskTab()
                                 | QAbstractItemView::EditKeyPressed);
     taskTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     taskTable_->horizontalHeader()->setHighlightSections(false);
+    taskTable_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    taskTable_->setToolTip(QStringLiteral("双击单元格编辑"));
     taskTable_->verticalHeader()->setVisible(false);
     taskTable_->verticalHeader()->setDefaultSectionSize(34);
-    taskTable_->setMinimumHeight(140);
+    taskTable_->setMinimumHeight(110);
     layout->addWidget(taskTable_, 1);
-
-    taskHint_ = new QLabel(page);
-    taskHint_->setObjectName(QStringLiteral("mutedLabel"));
-    taskHint_->setWordWrap(true);
-    layout->addWidget(taskHint_);
 
     return page;
 }
@@ -182,7 +204,7 @@ QWidget *TaskInputPanel::makeMatrixTab()
     matrixTable_->horizontalHeader()->setHighlightSections(false);
     matrixTable_->verticalHeader()->setFixedWidth(48);
     matrixTable_->verticalHeader()->setDefaultSectionSize(32);
-    matrixTable_->setMinimumHeight(160);
+    matrixTable_->setMinimumHeight(120);
     layout->addWidget(matrixTable_, 1);
 
     matrixHint_ = new QLabel(page);
@@ -225,32 +247,27 @@ void TaskInputPanel::updateVisibility()
 
     if (hardwareSoftware) {
         taskTable_->setColumnCount(5);
+        taskTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
         taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("软执行"),
                                                QStringLiteral("硬执行"), QStringLiteral("面积"),
                                                QStringLiteral("释放")});
-        taskHint_->setText(QStringLiteral("双击单元格编辑；任务按行号对应。"));
-        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；修改任务数量会自动扩展。"));
-        hint_->setText(QStringLiteral("在面积约束下为每个任务选择 CPU 或 FPGA，运行后查看划分关系图和调度甘特图。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，0 表示无连接；修改任务数量会自动扩展。"));
     } else if (multiProcessor) {
         taskTable_->setColumnCount(3);
+        taskTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
         taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("执行时间"),
                                                QStringLiteral("释放时间")});
-        taskHint_->setText(QStringLiteral("双击单元格编辑任务执行时间和释放时间。"));
-        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，空白表示 0。"));
-        hint_->setText(QStringLiteral("按依赖关系把任务分配到多个处理器核心。"));
+        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，0 表示无依赖。"));
     } else if (taskPriority) {
         taskTable_->setColumnCount(3);
+        taskTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
         taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("执行时间"),
                                                QStringLiteral("释放时间")});
-        taskHint_->setText(QStringLiteral("双击单元格编辑任务执行时间和释放时间。"));
-        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，空白表示 0。"));
-        hint_->setText(QStringLiteral("按任务优先级对 DAG 进行静态优先级分配。"));
+        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，0 表示无依赖。"));
     } else if (modulePartition) {
-        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；用于单/全/均链接聚类。"));
-        hint_->setText(QStringLiteral("设置模块数量和模块上限，选择聚类方式后运行。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，0 表示无连接；用于单/全/均链接聚类。"));
     } else {
-        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；KL 会划分为两个集合。"));
-        hint_->setText(QStringLiteral("只需要任务数量和通信矩阵。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，0 表示无连接；KL 会划分为两个集合。"));
     }
 
     resizeTables(taskCount_.spin->value(), false);
@@ -285,7 +302,7 @@ void TaskInputPanel::resizeTables(int count, bool preserve)
             matrixTable_->setVerticalHeaderItem(row, new QTableWidgetItem(QStringLiteral("T%1").arg(row + 1)));
             for (int column = 0; column < rows; ++column) {
                 if (!preserve || row >= oldRows || column >= oldColumns)
-                    setItem(matrixTable_, row, column, QString());
+                    setItem(matrixTable_, row, column, QStringLiteral("0"));
             }
         }
 
@@ -325,7 +342,7 @@ void TaskInputPanel::styleMatrixCell(QTableWidgetItem *item)
 
     if (value == 0) {
         item->setBackground(QColor(Qt::white));
-        item->setForeground(QColor(QStringLiteral("#94A3B8")));
+        item->setForeground(QColor(QStringLiteral("#B8B1A1")));
     } else {
         item->setBackground(QColor(QStringLiteral("#E8F0FE")));
         item->setForeground(QColor(QStringLiteral("#1B2559")));
@@ -486,7 +503,7 @@ void TaskInputPanel::clear()
     }
     for (int row = 0; row < matrixTable_->rowCount(); ++row) {
         for (int column = 0; column < matrixTable_->columnCount(); ++column)
-            setItem(matrixTable_, row, column, QString());
+            setItem(matrixTable_, row, column, QStringLiteral("0"));
     }
     for (int row = 0; row < matrixTable_->rowCount(); ++row) {
         for (int column = 0; column < matrixTable_->columnCount(); ++column)

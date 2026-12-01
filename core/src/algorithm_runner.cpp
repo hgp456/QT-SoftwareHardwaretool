@@ -30,7 +30,7 @@ std::string dagDot(const std::vector<std::vector<int>> &comm,
     std::string dot = "digraph G {\n";
     dot += "  graph [rankdir=LR, bgcolor=\"white\", pad=0.2];\n";
     dot += "  node [shape=box, style=\"rounded,filled\", fontname=\"Helvetica\", margin=\"0.12,0.06\"];\n";
-    dot += "  edge [color=\"#90A4AE\", arrowsize=0.7, fontname=\"Helvetica\", fontsize=9];\n";
+    dot += "  edge [color=\"#9A9488\", arrowsize=0.7, fontname=\"Helvetica\", fontsize=9];\n";
 
     for (int i = 0; i < n; ++i) {
         const std::string name = nodeName(i);
@@ -42,11 +42,11 @@ std::string dagDot(const std::vector<std::vector<int>> &comm,
             dot += std::to_string(i < static_cast<int>(area.size()) ? area[i] : 0) + ")";
             dot += "\"";
             const bool hardware = i < static_cast<int>(hardwareUse.size()) && hardwareUse[i] == HARDWARE;
-            dot += ", fillcolor=\"" + std::string(hardware ? "#E76F51" : "#F4A261") + "\"";
+            dot += ", fillcolor=\"" + std::string(hardware ? "#B85C38" : "#0F766E") + "\"";
             dot += ", fontcolor=\"white\"";
         } else {
             dot += name + "\\n" + std::to_string(i < static_cast<int>(values.size()) ? values[i] : 0);
-            dot += "\", fillcolor=\"#FFF3E0\", color=\"#E0A04B\"";
+            dot += "\", fillcolor=\"#F6F2E8\", color=\"#B85C38\"";
         }
         dot += "];\n";
     }
@@ -71,14 +71,14 @@ std::string clusterDot(const std::vector<std::vector<int>> &comm,
 {
     static const char *shapes[] = {"box", "ellipse", "circle", "diamond", "triangle",
                                    "hexagon", "octagon", "star", "doublecircle", "folder"};
-    static const char *colors[] = {"#4F6BED", "#F4A261", "#2A9D8F", "#7B61FF", "#E76F51",
+    static const char *colors[] = {"#B85C38", "#D9A441", "#0F766E", "#7B61FF", "#B85C38",
                                    "#0F766E", "#7C5E54", "#64748B", "#DB2777", "#84CC16"};
 
     const int n = static_cast<int>(comm.size());
     std::string dot = "graph G {\n";
     dot += "  graph [bgcolor=\"white\", pad=0.2, overlap=false];\n";
-    dot += "  node [shape=circle, style=\"filled\", fontname=\"Helvetica\", fillcolor=\"#ECEFF1\", color=\"#90A4AE\"];\n";
-    dot += "  edge [color=\"#B0BEC5\", fontname=\"Helvetica\", fontsize=9];\n";
+    dot += "  node [shape=circle, style=\"filled\", fontname=\"Helvetica\", fillcolor=\"#F1EDE2\", color=\"#9A9488\"];\n";
+    dot += "  edge [color=\"#C9C3B6\", fontname=\"Helvetica\", fontsize=9];\n";
 
     for (int i = 0; i < n; ++i)
         dot += "  " + nodeName(i) + ";\n";
@@ -109,14 +109,14 @@ std::string clusterDot(const std::vector<std::vector<int>> &comm,
 
 std::string klDot(const KL &kl)
 {
-    static const char *colors[] = {"#4F6BED", "#F4A261"};
+    static const char *colors[] = {"#B85C38", "#D9A441"};
     static const char *shapes[] = {"box", "ellipse"};
 
     const int n = static_cast<int>(kl.commCost.size());
     std::string dot = "graph G {\n";
     dot += "  graph [bgcolor=\"white\", pad=0.2, overlap=false];\n";
-    dot += "  node [shape=circle, style=\"filled\", fontname=\"Helvetica\", fillcolor=\"#ECEFF1\", color=\"#90A4AE\"];\n";
-    dot += "  edge [color=\"#B0BEC5\", fontname=\"Helvetica\", fontsize=9];\n";
+    dot += "  node [shape=circle, style=\"filled\", fontname=\"Helvetica\", fillcolor=\"#F1EDE2\", color=\"#9A9488\"];\n";
+    dot += "  edge [color=\"#C9C3B6\", fontname=\"Helvetica\", fontsize=9];\n";
 
     for (int i = 0; i < n; ++i)
         dot += "  " + nodeName(i) + ";\n";

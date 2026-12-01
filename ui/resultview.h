@@ -38,10 +38,12 @@ private:
 
     QLabel *titleLabel_ = nullptr;
     QLabel *subtitleLabel_ = nullptr;
+    QLabel *statusChip_ = nullptr;
     QStackedWidget *stack_ = nullptr;
     QSplitter *content_ = nullptr;
     QTabWidget *tabs_ = nullptr;
     QPlainTextEdit *textEdit_ = nullptr;
+    QWidget *textPanel_ = nullptr;
     SvgGraphView *graphView_ = nullptr;
     GanttChartWidget *ganttWidget_ = nullptr;
     QScrollArea *ganttScroll_ = nullptr;

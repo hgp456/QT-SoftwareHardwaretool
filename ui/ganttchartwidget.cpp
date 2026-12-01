@@ -17,11 +17,11 @@ constexpr int kRightMargin = 28;
 constexpr int kBottomMargin = 34;
 constexpr int kRowHeight = 42;
 
-const QColor kSoftwareColor(0x2A, 0x9D, 0x8F);
-const QColor kHardwareColor(0xE7, 0x6F, 0x51);
-const QColor kGridColor(0xDF, 0xE4, 0xEA);
-const QColor kRowColor(0xF8, 0xFA, 0xFC);
-const QColor kTextColor(0x2C, 0x3E, 0x50);
+const QColor kSoftwareColor(0x0F, 0x76, 0x6E);
+const QColor kHardwareColor(0xB8, 0x5C, 0x38);
+const QColor kGridColor(0xE2, 0xDD, 0xD1);
+const QColor kRowColor(0xF7, 0xF4, 0xEC);
+const QColor kTextColor(0x18, 0x23, 0x1F);
 
 int chooseTickStep(int endTime, double plotWidth)
 {

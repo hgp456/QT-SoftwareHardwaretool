@@ -3,6 +3,7 @@
 #include "ganttchartwidget.h"
 #include "graphvizhelper.h"
 #include "svggraphview.h"
+#include "theme.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -19,6 +20,7 @@
 #include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QStyle>
 #include <QTabWidget>
 #include <QTimer>
 #include <QTextStream>
@@ -47,11 +49,19 @@ ResultView::ResultView(QWidget *parent)
     auto *header = new QHBoxLayout;
     auto *titles = new QVBoxLayout;
     titles->setSpacing(2);
+    auto *titleRow = new QHBoxLayout;
+    titleRow->setSpacing(10);
     titleLabel_ = new QLabel(tr("运行结果"), this);
     titleLabel_->setObjectName("resultTitle");
+    statusChip_ = new QLabel(tr("等待运行"), this);
+    statusChip_->setObjectName(QStringLiteral("statusChip"));
+    statusChip_->setProperty("state", QStringLiteral("idle"));
+    titleRow->addWidget(titleLabel_);
+    titleRow->addWidget(statusChip_);
+    titleRow->addStretch();
+    titles->addLayout(titleRow);
     subtitleLabel_ = new QLabel(tr("导入或填写任务数据后点击“运行”"), this);
     subtitleLabel_->setObjectName("mutedLabel");
-    titles->addWidget(titleLabel_);
     titles->addWidget(subtitleLabel_);
     header->addLayout(titles);
     header->addStretch();
@@ -63,6 +73,8 @@ ResultView::ResultView(QWidget *parent)
     auto *exportTextButton = makeButton(tr("导出结果"), this);
     auto *exportGraphButton = makeButton(tr("导出关系图"), this);
     auto *exportGanttButton = makeButton(tr("导出甘特图"), this);
+    for (QPushButton *button : {exportTextButton, exportGraphButton, exportGanttButton})
+        button->setProperty("role", QStringLiteral("ghost"));
     toolbar->addStretch();
     toolbar->addWidget(exportTextButton);
     toolbar->addWidget(exportGraphButton);
@@ -72,21 +84,44 @@ ResultView::ResultView(QWidget *parent)
     stack_ = new QStackedWidget(this);
     root->addWidget(stack_, 1);
 
-    auto *placeholder = new QLabel(tr("运行算法后，文本结果、任务关系图和甘特图会显示在这里。"), this);
-    placeholder->setAlignment(Qt::AlignCenter);
-    placeholder->setObjectName("placeholderLabel");
-    placeholder->setWordWrap(true);
+    auto *placeholder = new QWidget(this);
+    auto *placeholderLayout = new QVBoxLayout(placeholder);
+    placeholderLayout->setAlignment(Qt::AlignCenter);
+    placeholderLayout->setSpacing(10);
+    auto *emptyIcon = new QLabel(QStringLiteral("◎"), placeholder);
+    emptyIcon->setObjectName(QStringLiteral("emptyIcon"));
+    emptyIcon->setAlignment(Qt::AlignCenter);
+    placeholderLayout->addWidget(emptyIcon);
+    auto *placeholderText = new QLabel(tr("运行算法后，文本结果、任务关系图和甘特图会显示在这里。"), placeholder);
+    placeholderText->setAlignment(Qt::AlignCenter);
+    placeholderText->setObjectName("placeholderLabel");
+    placeholderText->setWordWrap(true);
+    placeholderLayout->addWidget(placeholderText);
     stack_->addWidget(placeholder);
 
     content_ = new QSplitter(Qt::Horizontal, this);
     content_->setChildrenCollapsible(false);
 
-    textEdit_ = new QPlainTextEdit(content_);
+    textPanel_ = new QWidget(content_);
+    auto *textLayout = new QVBoxLayout(textPanel_);
+    textLayout->setContentsMargins(0, 0, 0, 0);
+    textLayout->setSpacing(6);
+    auto *outputRow = new QHBoxLayout;
+    outputRow->setContentsMargins(0, 0, 0, 0);
+    outputRow->setSpacing(8);
+    outputRow->addWidget(makePinStrip(4, textPanel_));
+    auto *outputLabel = new QLabel(QStringLiteral("OUTPUT / 文本结果"), textPanel_);
+    outputLabel->setObjectName(QStringLiteral("panelLabel"));
+    outputRow->addWidget(outputLabel);
+    outputRow->addStretch();
+    textLayout->addLayout(outputRow);
+    textEdit_ = new QPlainTextEdit(textPanel_);
     textEdit_->setReadOnly(true);
     textEdit_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     textEdit_->setObjectName("resultText");
     textEdit_->setMinimumWidth(180);
-    content_->addWidget(textEdit_);
+    textLayout->addWidget(textEdit_, 1);
+    content_->addWidget(textPanel_);
 
     tabs_ = new QTabWidget(content_);
     tabs_->setDocumentMode(true);
@@ -193,6 +228,10 @@ void ResultView::setResult(const ResultData &result)
 
     titleLabel_->setText(result.title.isEmpty() ? tr("运行结果") : result.title);
     subtitleLabel_->setText(tr("算法运行完成"));
+    statusChip_->setText(tr("已完成"));
+    statusChip_->setProperty("state", QStringLiteral("done"));
+    statusChip_->style()->unpolish(statusChip_);
+    statusChip_->style()->polish(statusChip_);
     textEdit_->setPlainText(result.text.isEmpty() ? tr("（该算法没有返回文本结果）") : result.text);
 
     graphStatus_->hide();
@@ -237,6 +276,10 @@ void ResultView::clear()
     textEdit_->clear();
     titleLabel_->setText(tr("运行结果"));
     subtitleLabel_->setText(tr("导入或填写任务数据后点击“运行”"));
+    statusChip_->setText(tr("等待运行"));
+    statusChip_->setProperty("state", QStringLiteral("idle"));
+    statusChip_->style()->unpolish(statusChip_);
+    statusChip_->style()->polish(statusChip_);
     stack_->setCurrentIndex(0);
 }
 

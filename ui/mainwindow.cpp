@@ -1,7 +1,9 @@
 #include "mainwindow.h"
 
 #include "algorithmpage.h"
+#include "circuitbackdrop.h"
 #include "helpdialog.h"
+#include "theme.h"
 
 #include <QAction>
 #include <QApplication>
@@ -128,26 +130,41 @@ QWidget *MainWindow::buildSidebar()
 {
     auto *sidebar = new QFrame(this);
     sidebar->setObjectName(QStringLiteral("sidebar"));
-    sidebar->setFixedWidth(226);
+    sidebar->setFixedWidth(232);
 
     auto *layout = new QVBoxLayout(sidebar);
-    layout->setContentsMargins(16, 22, 16, 16);
+    layout->setContentsMargins(18, 24, 18, 18);
     layout->setSpacing(14);
 
+    auto *brandRow = new QHBoxLayout;
+    brandRow->setSpacing(12);
+    auto *badge = new QLabel(QStringLiteral("E"), sidebar);
+    badge->setObjectName(QStringLiteral("brandBadge"));
+    badge->setFixedSize(40, 40);
+    badge->setAlignment(Qt::AlignCenter);
+    brandRow->addWidget(badge);
+
+    auto *brandBox = new QVBoxLayout;
+    brandBox->setSpacing(1);
     auto *brand = new QLabel(QStringLiteral("智能嵌入式\n系统课程工具"), sidebar);
     brand->setObjectName(QStringLiteral("brand"));
-    brand->setWordWrap(true);
-    layout->addWidget(brand);
-
+    brandBox->addWidget(brand);
     auto *subtitle = new QLabel(QStringLiteral("C++ core · Qt UI"), sidebar);
-    subtitle->setObjectName(QStringLiteral("mutedLabel"));
-    layout->addWidget(subtitle);
+    subtitle->setObjectName(QStringLiteral("sidebarMuted"));
+    brandBox->addWidget(subtitle);
+    brandRow->addLayout(brandBox, 1);
+    layout->addLayout(brandRow);
+
+    auto *section = new QLabel(QStringLiteral("工作台"), sidebar);
+    section->setObjectName(QStringLiteral("sidebarSection"));
+    layout->addWidget(section);
 
     nav_ = new QListWidget(sidebar);
     nav_->setObjectName(QStringLiteral("navList"));
     nav_->setFrameShape(QFrame::NoFrame);
     nav_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     nav_->setFocusPolicy(Qt::NoFocus);
+    nav_->setSpacing(2);
 
     nav_->addItem(QStringLiteral("首页"));
     for (const AlgorithmSpec &spec : algorithmSpecs())
@@ -156,11 +173,12 @@ QWidget *MainWindow::buildSidebar()
     layout->addWidget(nav_, 1);
 
     auto *help = new QPushButton(QStringLiteral("使用手册"), sidebar);
+    help->setObjectName(QStringLiteral("sidebarAction"));
     help->setCursor(Qt::PointingHandCursor);
     layout->addWidget(help);
 
     auto *version = new QLabel(QStringLiteral("v0.2 · 跨平台重构"), sidebar);
-    version->setObjectName(QStringLiteral("mutedLabel"));
+    version->setObjectName(QStringLiteral("sidebarMuted"));
     layout->addWidget(version);
 
     connect(help, &QPushButton::clicked, this, &MainWindow::showHelp);
@@ -178,23 +196,46 @@ QWidget *MainWindow::buildStartPage()
     layout->setContentsMargins(40, 34, 40, 34);
     layout->setSpacing(18);
 
-    auto *eyebrow = new QLabel(QStringLiteral("智能嵌入式系统设计 · 算法演示"), content);
-    eyebrow->setObjectName(QStringLiteral("eyebrow"));
-    layout->addWidget(eyebrow);
+    auto *hero = new CircuitBackdrop(content);
+    hero->setObjectName(QStringLiteral("heroCard"));
+    auto *heroLayout = new QHBoxLayout(hero);
+    heroLayout->setContentsMargins(34, 30, 34, 30);
+    heroLayout->setSpacing(24);
 
-    auto *title = new QLabel(QStringLiteral("从任务图到软硬件划分"), content);
+    auto *heroText = new QVBoxLayout;
+    heroText->setSpacing(8);
+    auto *eyebrow = new QLabel(QStringLiteral("智能嵌入式系统设计 · 算法演示"), hero);
+    eyebrow->setObjectName(QStringLiteral("heroEyebrow"));
+    heroText->addWidget(eyebrow);
+
+    auto *title = new QLabel(QStringLiteral("从任务图到软硬件划分"), hero);
     title->setObjectName(QStringLiteral("heroTitle"));
-    layout->addWidget(title);
+    heroText->addWidget(title);
 
     auto *intro = new QLabel(QStringLiteral(
-                                 "工具实现了《智能嵌入式系统设计》中的任务优先级、划分与调度算法。"
-                                 "输入任务参数即可查看调度顺序、任务关系图和甘特图；"
-                                 "算法核心已拆分为无 Qt 依赖的纯 C++，可交叉编译到嵌入式平台。"),
-                             content);
+                                 "把《智能嵌入式系统设计》中的任务优先级、划分与调度算法做成可操作的演示："
+                                 "输入任务参数，查看调度顺序、任务关系图和甘特图。"),
+                             hero);
     intro->setObjectName(QStringLiteral("heroSubtitle"));
     intro->setWordWrap(true);
-    intro->setMaximumWidth(820);
-    layout->addWidget(intro);
+    heroText->addWidget(intro);
+    heroLayout->addLayout(heroText, 1);
+
+    auto *heroTags = new QVBoxLayout;
+    heroTags->setSpacing(8);
+    heroTags->setAlignment(Qt::AlignRight | Qt::AlignTop);
+    for (const QString &text : {QStringLiteral("C++17 CORE"),
+                                QStringLiteral("QT 6 UI"),
+                                QStringLiteral("EMBEDDED READY")}) {
+        auto *tag = new QLabel(text, hero);
+        tag->setObjectName(QStringLiteral("heroChip"));
+        tag->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+        heroTags->addWidget(tag, 0, Qt::AlignRight);
+    }
+    heroLayout->addLayout(heroTags);
+
+    applySoftShadow(hero, 40, 14, QColor(30, 42, 74, 64));
+    layout->addWidget(hero);
 
     auto *grid = new QGridLayout;
     grid->setHorizontalSpacing(16);
@@ -210,10 +251,16 @@ QWidget *MainWindow::buildStartPage()
         cardLayout->setContentsMargins(18, 18, 18, 18);
         cardLayout->setSpacing(8);
 
+        auto *cardTop = new QHBoxLayout;
+        auto *indexLabel = new QLabel(QStringLiteral("%1").arg(index + 1, 2, 10, QLatin1Char('0')), card);
+        indexLabel->setObjectName(QStringLiteral("indexLabel"));
+        cardTop->addWidget(indexLabel);
+        cardTop->addStretch();
         auto *tag = new QLabel(spec.tag, card);
         tag->setObjectName(QStringLiteral("chip"));
         tag->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
-        cardLayout->addWidget(tag);
+        cardTop->addWidget(tag);
+        cardLayout->addLayout(cardTop);
 
         auto *name = new QLabel(spec.title, card);
         name->setObjectName(QStringLiteral("cardTitle"));
@@ -233,6 +280,7 @@ QWidget *MainWindow::buildStartPage()
         const QString id = spec.id;
         connect(open, &QPushButton::clicked, this, [this, id] { showPage(id); });
 
+        applySoftShadow(card, 22, 6, QColor(15, 23, 42, 20));
         grid->addWidget(card, index / 2, index % 2);
         ++index;
     }
@@ -250,6 +298,7 @@ QWidget *MainWindow::buildStartPage()
     helpButton->setCursor(Qt::PointingHandCursor);
     helpLayout->addWidget(helpButton);
     connect(helpButton, &QPushButton::clicked, this, &MainWindow::showHelp);
+    applySoftShadow(helpCard, 22, 6, QColor(15, 23, 42, 20));
     layout->addWidget(helpCard);
 
     layout->addStretch();

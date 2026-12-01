@@ -57,6 +57,9 @@ if(EMBEDDED_TOOL_BUILD_GUI)
         ui/mainwindow.h
         ui/algorithmpage.cpp
         ui/algorithmpage.h
+        ui/circuitbackdrop.cpp
+        ui/circuitbackdrop.h
+        ui/theme.h
         ui/taskinputpanel.cpp
         ui/taskinputpanel.h
         ui/resultview.cpp

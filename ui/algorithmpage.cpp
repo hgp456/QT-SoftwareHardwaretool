@@ -4,6 +4,7 @@
 #include "resultdata.h"
 #include "resultview.h"
 #include "taskinputpanel.h"
+#include "theme.h"
 
 #include <QApplication>
 #include <QDir>
@@ -51,9 +52,27 @@ void AlgorithmPage::buildUi()
     root->setContentsMargins(28, 24, 28, 20);
     root->setSpacing(14);
 
+    auto *eyebrowRow = new QHBoxLayout;
+    eyebrowRow->setContentsMargins(0, 0, 0, 0);
+    eyebrowRow->setSpacing(8);
+    eyebrowRow->addWidget(makePinStrip(6, this));
+    auto *eyebrow = new QLabel(QStringLiteral("ALGORITHM · %1").arg(spec_.tag), this);
+    eyebrow->setObjectName(QStringLiteral("pageEyebrow"));
+    eyebrowRow->addWidget(eyebrow);
+    eyebrowRow->addStretch();
+    root->addLayout(eyebrowRow);
+
+    auto *titleRow = new QHBoxLayout;
+    titleRow->setContentsMargins(0, 0, 0, 0);
     auto *title = new QLabel(spec_.title, this);
     title->setObjectName("pageTitle");
-    root->addWidget(title);
+    titleRow->addWidget(title);
+    titleRow->addStretch();
+    auto *modeChip = new QLabel(spec_.tag, this);
+    modeChip->setObjectName(QStringLiteral("chip"));
+    modeChip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    titleRow->addWidget(modeChip, 0, Qt::AlignVCenter);
+    root->addLayout(titleRow);
 
     auto *description = new QLabel(spec_.description, this);
     description->setObjectName("pageDescription");
@@ -83,6 +102,7 @@ void AlgorithmPage::buildUi()
     inputCard_ = new QFrame(splitter_);
     inputCard_->setProperty("card", true);
     inputCard_->setFixedWidth(480);
+    applySoftShadow(inputCard_, 36, 10, QColor(15, 23, 42, 24));
     auto *inputLayout = new QVBoxLayout(inputCard_);
     inputLayout->setContentsMargins(16, 16, 16, 16);
     inputLayout->setSpacing(12);
@@ -99,14 +119,9 @@ void AlgorithmPage::buildUi()
     topButtons->addWidget(clearButton);
     inputLayout->addLayout(topButtons);
 
-    auto *scroll = new QScrollArea(inputCard_);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    input_ = new TaskInputPanel(scroll);
+    input_ = new TaskInputPanel(inputCard_);
     input_->setAutoFillBackground(false);
-    scroll->viewport()->setAutoFillBackground(false);
-    scroll->setWidget(input_);
-    inputLayout->addWidget(scroll, 1);
+    inputLayout->addWidget(input_, 1);
 
     batchButton_ = makeButton(QStringLiteral("批量运行"), inputCard_);
     batchButton_->setVisible(spec_.supportsBatch);
@@ -161,6 +176,7 @@ void AlgorithmPage::applyResponsiveLayout(bool narrow)
         inputCard_->setMinimumWidth(0);
         inputCard_->setMaximumWidth(QWIDGETSIZE_MAX);
         inputCard_->setMaximumHeight(QWIDGETSIZE_MAX);
+        inputCard_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         narrowTabs_->addTab(inputCard_, QStringLiteral("任务输入"));
         narrowTabs_->addTab(result_, QStringLiteral("运行结果"));
         narrowTabs_->setCurrentIndex(0);
@@ -172,6 +188,7 @@ void AlgorithmPage::applyResponsiveLayout(bool narrow)
         narrowTabs_->hide();
         inputCard_->setFixedWidth(480);
         inputCard_->setMaximumHeight(QWIDGETSIZE_MAX);
+        inputCard_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
         splitter_->insertWidget(0, inputCard_);
         splitter_->insertWidget(1, result_);
         splitter_->setSizes({500, 800});

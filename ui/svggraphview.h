@@ -10,6 +10,7 @@ class QSvgRenderer;
 class QWheelEvent;
 class QResizeEvent;
 class QShowEvent;
+class QPainter;
 
 /** QGraphicsView with wheel zoom, fit-to-window and SVG export support. */
 class SvgGraphView : public QGraphicsView
@@ -31,6 +32,7 @@ protected:
     void wheelEvent(QWheelEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void drawBackground(QPainter *painter, const QRectF &rect) override;
 
 private:
     void applyZoom(double factor);

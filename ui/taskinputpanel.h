@@ -49,7 +49,9 @@ private:
 
     embedded::InputMode mode_ = embedded::InputMode::TaskPriority;
 
+    QFrame *paramStrip_ = nullptr;
     QHBoxLayout *paramRow_ = nullptr;
+    QLabel *countLabel_ = nullptr;
     Tile coreCount_;
     Tile fpgaCount_;
     Tile taskCount_;
@@ -61,9 +63,7 @@ private:
     QTabWidget *tabs_ = nullptr;
     QTableWidget *taskTable_ = nullptr;
     QTableWidget *matrixTable_ = nullptr;
-    QLabel *taskHint_ = nullptr;
     QLabel *matrixHint_ = nullptr;
-    QLabel *hint_ = nullptr;
 };
 
 #endif // EMBEDDED_TOOL_TASKINPUTPANEL_H

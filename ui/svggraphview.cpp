@@ -2,6 +2,8 @@
 
 #include <QGraphicsSvgItem>
 #include <QPainter>
+
+#include <cmath>
 #include <QResizeEvent>
 #include <QSvgRenderer>
 #include <QShowEvent>
@@ -18,7 +20,7 @@ SvgGraphView::SvgGraphView(QWidget *parent)
     setDragMode(QGraphicsView::ScrollHandDrag);
     setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
     setResizeAnchor(QGraphicsView::AnchorViewCenter);
-    setBackgroundBrush(Qt::white);
+    setBackgroundBrush(QColor(QStringLiteral("#FCFBF7")));
     setFrameShape(QFrame::NoFrame);
     setAlignment(Qt::AlignCenter);
     setMinimumSize(120, 120);
@@ -123,4 +125,17 @@ void SvgGraphView::showEvent(QShowEvent *event)
     QGraphicsView::showEvent(event);
     if (autoFit_)
         QTimer::singleShot(0, this, [this] { fitIfNeeded(); });
+}
+
+void SvgGraphView::drawBackground(QPainter *painter, const QRectF &rect)
+{
+    painter->fillRect(rect, QColor(QStringLiteral("#FCFBF7")));
+    painter->setPen(QColor(QStringLiteral("#EAE5D9")));
+    constexpr int step = 22;
+    const int left = static_cast<int>(std::floor(rect.left() / step)) * step;
+    const int top = static_cast<int>(std::floor(rect.top() / step)) * step;
+    for (int x = left; x < rect.right(); x += step) {
+        for (int y = top; y < rect.bottom(); y += step)
+            painter->drawPoint(x, y);
+    }
 }

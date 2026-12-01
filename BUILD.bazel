@@ -49,6 +49,7 @@ cc_library(
     name = "gui",
     srcs = [
         "ui/algorithmpage.cpp",
+        "ui/circuitbackdrop.cpp",
         "ui/ganttchartwidget.cpp",
         "ui/graphvizhelper.cpp",
         "ui/helpdialog.cpp",
