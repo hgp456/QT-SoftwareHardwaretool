@@ -20,10 +20,17 @@ namespace {
 
 QString helpDirectory()
 {
-    QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        base = QDir::tempPath() + QStringLiteral("/embedded-design-tool");
-    return base + QStringLiteral("/help");
+    QStringList candidates;
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!appData.isEmpty())
+        candidates << appData + QStringLiteral("/help");
+    candidates << QDir::tempPath() + QStringLiteral("/embedded-design-tool/help");
+
+    for (const QString &candidate : candidates) {
+        if (QDir().mkpath(candidate) && QFileInfo(candidate).isWritable())
+            return candidate;
+    }
+    return candidates.last();
 }
 
 } // namespace
