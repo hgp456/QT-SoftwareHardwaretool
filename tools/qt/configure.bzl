@@ -121,7 +121,10 @@ def _qt_repository_impl(rctx):
         if not is_macos and not is_windows:
             shared = libraries + "/lib" + module + ".so"
             if rctx.path(shared).exists:
-                rctx.symlink(shared, "lib/lib" + module + ".so")
+                dest = "lib/lib" + module + ".so"
+                result = rctx.execute(["cp", "-L", shared, dest])
+                if result.return_code != 0:
+                    fail("Could not copy Qt library %s:\n%s" % (shared, result.stderr))
 
     for tool in ["moc", "rcc", "uic"]:
         executable = libexecs + "/" + tool
