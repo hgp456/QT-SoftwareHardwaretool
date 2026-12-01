@@ -5,6 +5,12 @@
 
 #include <QWidget>
 
+class QFrame;
+class QResizeEvent;
+class QShowEvent;
+class QSplitter;
+class QTabWidget;
+
 class QLabel;
 class QPushButton;
 class ResultView;
@@ -38,17 +44,26 @@ private slots:
     void runBatch();
     void clearAll();
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+
 private:
     void buildUi();
+    void applyResponsiveLayout(bool narrow);
     void setStatus(const QString &text, bool error = false);
     void runBatchFor(const QString &folder);
 
     AlgorithmSpec spec_;
+    QSplitter *splitter_ = nullptr;
+    QTabWidget *narrowTabs_ = nullptr;
+    QFrame *inputCard_ = nullptr;
     TaskInputPanel *input_ = nullptr;
     ResultView *result_ = nullptr;
     QLabel *status_ = nullptr;
     QPushButton *runButton_ = nullptr;
     QPushButton *batchButton_ = nullptr;
+    bool narrowMode_ = false;
 };
 
 #endif // EMBEDDED_TOOL_ALGORITHMPAGE_H

@@ -6,13 +6,15 @@
 #include <QWidget>
 
 class QComboBox;
-class QFormLayout;
+class QFrame;
+class QHBoxLayout;
 class QLabel;
-class QLineEdit;
-class QPlainTextEdit;
 class QSpinBox;
+class QTableWidget;
+class QTableWidgetItem;
+class QTabWidget;
 
-/** Reusable task-input form shared by every algorithm page. */
+/** Task-set editor shared by every algorithm page. */
 class TaskInputPanel : public QWidget
 {
 public:
@@ -30,24 +32,37 @@ public:
     void setLink(embedded::PartitionLink link);
 
 private:
+    struct Tile {
+        QFrame *frame = nullptr;
+        QSpinBox *spin = nullptr;
+        QComboBox *combo = nullptr;
+    };
+
+    Tile makeSpinTile(const QString &label, int minimum, int maximum, int value);
+    QWidget *makeTaskTab();
+    QWidget *makeMatrixTab();
     void updateVisibility();
-    void setFieldVisible(QWidget *field, bool visible);
+    void resizeTables(int taskCount, bool preserve);
+    void styleMatrixCell(QTableWidgetItem *item);
+    int readTaskValue(int row, int column, const QString &name, QString *error) const;
+    void updateTableHeaders();
 
     embedded::InputMode mode_ = embedded::InputMode::TaskPriority;
 
-    QFormLayout *form_ = nullptr;
-    QSpinBox *coreCount_ = nullptr;
-    QSpinBox *fpgaCount_ = nullptr;
-    QSpinBox *taskCount_ = nullptr;
-    QSpinBox *modulesNum_ = nullptr;
-    QSpinBox *maxTasks_ = nullptr;
-    QSpinBox *areaConstraint_ = nullptr;
-    QLineEdit *softExec_ = nullptr;
-    QLineEdit *hardExec_ = nullptr;
-    QLineEdit *hardwareArea_ = nullptr;
-    QLineEdit *releaseTime_ = nullptr;
-    QComboBox *linkBox_ = nullptr;
-    QPlainTextEdit *matrix_ = nullptr;
+    QHBoxLayout *paramRow_ = nullptr;
+    Tile coreCount_;
+    Tile fpgaCount_;
+    Tile taskCount_;
+    Tile modulesNum_;
+    Tile maxTasks_;
+    Tile areaConstraint_;
+    Tile link_;
+
+    QTabWidget *tabs_ = nullptr;
+    QTableWidget *taskTable_ = nullptr;
+    QTableWidget *matrixTable_ = nullptr;
+    QLabel *taskHint_ = nullptr;
+    QLabel *matrixHint_ = nullptr;
     QLabel *hint_ = nullptr;
 };
 

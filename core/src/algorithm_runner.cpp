@@ -42,7 +42,7 @@ std::string dagDot(const std::vector<std::vector<int>> &comm,
             dot += std::to_string(i < static_cast<int>(area.size()) ? area[i] : 0) + ")";
             dot += "\"";
             const bool hardware = i < static_cast<int>(hardwareUse.size()) && hardwareUse[i] == HARDWARE;
-            dot += ", fillcolor=\"" + std::string(hardware ? "#E05252" : "#F0A04B") + "\"";
+            dot += ", fillcolor=\"" + std::string(hardware ? "#E76F51" : "#F4A261") + "\"";
             dot += ", fontcolor=\"white\"";
         } else {
             dot += name + "\\n" + std::to_string(i < static_cast<int>(values.size()) ? values[i] : 0);
@@ -71,8 +71,8 @@ std::string clusterDot(const std::vector<std::vector<int>> &comm,
 {
     static const char *shapes[] = {"box", "ellipse", "circle", "diamond", "triangle",
                                    "hexagon", "octagon", "star", "doublecircle", "folder"};
-    static const char *colors[] = {"#1E88E5", "#F0A04B", "#43A047", "#8E24AA", "#E05252",
-                                   "#00897B", "#6D4C41", "#546E7A", "#D81B60", "#7CB342"};
+    static const char *colors[] = {"#4F6BED", "#F4A261", "#2A9D8F", "#7B61FF", "#E76F51",
+                                   "#0F766E", "#7C5E54", "#64748B", "#DB2777", "#84CC16"};
 
     const int n = static_cast<int>(comm.size());
     std::string dot = "graph G {\n";
@@ -109,7 +109,7 @@ std::string clusterDot(const std::vector<std::vector<int>> &comm,
 
 std::string klDot(const KL &kl)
 {
-    static const char *colors[] = {"#1E88E5", "#F0A04B"};
+    static const char *colors[] = {"#4F6BED", "#F4A261"};
     static const char *shapes[] = {"box", "ellipse"};
 
     const int n = static_cast<int>(kl.commCost.size());

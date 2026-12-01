@@ -21,6 +21,7 @@ int main(int argc, char *argv[])
     bool uiSmoke = false;
     QString screenshotPath;
     QString pageId;
+    QSize windowSize;
 
     for (int i = 1; i < argc; ++i) {
         const QString argument = QString::fromLocal8Bit(argv[i]);
@@ -40,6 +41,10 @@ int main(int argc, char *argv[])
             pageId = QString::fromLocal8Bit(argv[++i]);
         } else if (argument == QStringLiteral("--screenshot") && i + 1 < argc) {
             screenshotPath = QString::fromLocal8Bit(argv[++i]);
+        } else if (argument == QStringLiteral("--size") && i + 1 < argc) {
+            const QStringList parts = QString::fromLocal8Bit(argv[++i]).split(QLatin1Char('x'));
+            if (parts.size() == 2)
+                windowSize = QSize(parts[0].toInt(), parts[1].toInt());
         }
     }
 
@@ -91,6 +96,8 @@ int main(int argc, char *argv[])
     }
 
     MainWindow window;
+    if (windowSize.isValid())
+        window.resize(windowSize);
     window.show();
 
     if (!pageId.isEmpty())
@@ -108,8 +115,13 @@ int main(int argc, char *argv[])
     if (showGantt) {
         QTimer::singleShot(900, &window, [&window, pageId] {
             if (AlgorithmPage *page = window.page(pageId.isEmpty() ? QStringLiteral("hspa") : pageId)) {
-                if (auto *tabs = page->findChild<QTabWidget *>())
-                    tabs->setCurrentIndex(1);
+                const auto tabsList = page->findChildren<QTabWidget *>();
+                for (QTabWidget *tabs : tabsList) {
+                    for (int i = 0; i < tabs->count(); ++i) {
+                        if (tabs->tabText(i).contains(QStringLiteral("甘特图")))
+                            tabs->setCurrentIndex(i);
+                    }
+                }
             }
         });
     }

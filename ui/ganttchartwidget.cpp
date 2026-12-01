@@ -17,8 +17,8 @@ constexpr int kRightMargin = 28;
 constexpr int kBottomMargin = 34;
 constexpr int kRowHeight = 42;
 
-const QColor kSoftwareColor(0xF0, 0xA0, 0x4B);
-const QColor kHardwareColor(0xE0, 0x52, 0x52);
+const QColor kSoftwareColor(0x2A, 0x9D, 0x8F);
+const QColor kHardwareColor(0xE7, 0x6F, 0x51);
 const QColor kGridColor(0xDF, 0xE4, 0xEA);
 const QColor kRowColor(0xF8, 0xFA, 0xFC);
 const QColor kTextColor(0x2C, 0x3E, 0x50);
@@ -177,18 +177,16 @@ void GanttChartWidget::paintEvent(QPaintEvent *event)
         }
     }
 
-    // Legend (hidden when the chart is too narrow to avoid covering ticks).
-    if (width() >= 380) {
-        const QRectF legend(width() - 190, 10, 180, 22);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(kSoftwareColor);
-        painter.drawRoundedRect(QRectF(legend.left(), legend.top() + 5, 14, 12), 2, 2);
-        painter.setBrush(kHardwareColor);
-        painter.drawRoundedRect(QRectF(legend.left() + 88, legend.top() + 5, 14, 12), 2, 2);
-        painter.setPen(kTextColor);
-        painter.drawText(QRectF(legend.left() + 18, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("软件"));
-        painter.drawText(QRectF(legend.left() + 106, legend.top(), 68, 22), Qt::AlignVCenter, QStringLiteral("硬件"));
-    }
+    // Legend in the empty area above the resource labels.
+    const QRectF legend(8, 8, 108, 22);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(kSoftwareColor);
+    painter.drawRoundedRect(QRectF(legend.left(), legend.top() + 5, 14, 12), 2, 2);
+    painter.setBrush(kHardwareColor);
+    painter.drawRoundedRect(QRectF(legend.left() + 58, legend.top() + 5, 14, 12), 2, 2);
+    painter.setPen(kTextColor);
+    painter.drawText(QRectF(legend.left() + 18, legend.top(), 36, 22), Qt::AlignVCenter, QStringLiteral("软件"));
+    painter.drawText(QRectF(legend.left() + 76, legend.top(), 36, 22), Qt::AlignVCenter, QStringLiteral("硬件"));
 }
 
 bool GanttChartWidget::savePng(const QString &path) const

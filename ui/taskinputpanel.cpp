@@ -1,97 +1,47 @@
 #include "taskinputpanel.h"
 
+#include <QAbstractItemView>
+#include <QAbstractSpinBox>
+#include <QBrush>
+#include <QColor>
 #include <QComboBox>
 #include <QFile>
-#include <QFormLayout>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
-#include <QLineEdit>
-#include <QTextCursor>
-#include <QPlainTextEdit>
-#include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QSpinBox>
+#include <QStringList>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QTableWidgetItem>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace {
 
-QString joinInts(const std::vector<int> &values)
+void setItem(QTableWidget *table, int row, int column, const QString &text, bool editable = true)
 {
-    QStringList parts;
-    parts.reserve(static_cast<int>(values.size()));
-    for (int value : values)
-        parts << QString::number(value);
-    return parts.join(QStringLiteral(", "));
+    QTableWidgetItem *item = table->item(row, column);
+    if (!item) {
+        item = new QTableWidgetItem;
+        table->setItem(row, column, item);
+    }
+    item->setText(text);
+    item->setTextAlignment(Qt::AlignCenter);
+    Qt::ItemFlags flags = item->flags() | Qt::ItemIsSelectable | Qt::ItemIsEnabled;
+    if (editable)
+        flags |= Qt::ItemIsEditable;
+    else
+        flags &= ~Qt::ItemIsEditable;
+    item->setFlags(flags);
 }
 
-QString formatMatrix(const std::vector<std::vector<int>> &matrix)
+QString matrixText(int value)
 {
-    QStringList rows;
-    rows.reserve(static_cast<int>(matrix.size()));
-    for (const auto &row : matrix) {
-        QStringList values;
-        values.reserve(static_cast<int>(row.size()));
-        for (int value : row)
-            values << QString::number(value);
-        rows << values.join(QStringLiteral(","));
-    }
-    return rows.join(QLatin1Char('\n'));
-}
-
-bool parseIntList(const QString &text, int expected, const QString &name,
-                  std::vector<int> *values, QString *error, bool optional = false)
-{
-    static const QRegularExpression separator(QStringLiteral("[,\\s]+"));
-    values->clear();
-
-    const QString trimmed = text.trimmed();
-    if (trimmed.isEmpty()) {
-        if (optional) {
-            values->assign(static_cast<std::size_t>(std::max(0, expected)), 0);
-            return true;
-        }
-        *error = QStringLiteral("请输入%1").arg(name);
-        return false;
-    }
-
-    const QStringList tokens = trimmed.split(separator, Qt::SkipEmptyParts);
-    values->reserve(tokens.size());
-    for (const QString &token : tokens) {
-        bool ok = false;
-        const int value = token.toInt(&ok);
-        if (!ok || value < 0) {
-            *error = QStringLiteral("%1中包含无效数值“%2”").arg(name, token);
-            return false;
-        }
-        values->push_back(value);
-    }
-
-    if (expected > 0 && static_cast<int>(values->size()) != expected) {
-        *error = QStringLiteral("%1应有 %2 个值，当前为 %3 个").arg(name).arg(expected).arg(values->size());
-        return false;
-    }
-    return true;
-}
-
-bool parseMatrixText(const QString &text, int taskCount, std::vector<std::vector<int>> *matrix, QString *error)
-{
-    matrix->clear();
-    const QStringList lines = text.split(QLatin1Char('\n'));
-    for (const QString &raw : lines) {
-        const QString line = raw.trimmed();
-        if (line.isEmpty())
-            continue;
-        std::vector<int> row;
-        if (!parseIntList(line, taskCount, QStringLiteral("矩阵第 %1 行").arg(matrix->size() + 1), &row, error))
-            return false;
-        matrix->push_back(std::move(row));
-    }
-
-    if (static_cast<int>(matrix->size()) != taskCount) {
-        *error = QStringLiteral("依赖/通信矩阵应有 %1 行，当前为 %2 行").arg(taskCount).arg(matrix->size());
-        return false;
-    }
-    return true;
+    return value == 0 ? QString() : QString::number(value);
 }
 
 } // namespace
@@ -99,77 +49,152 @@ bool parseMatrixText(const QString &text, int taskCount, std::vector<std::vector
 TaskInputPanel::TaskInputPanel(QWidget *parent)
     : QWidget(parent)
 {
+    setObjectName(QStringLiteral("taskInputPanel"));
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(12);
+    root->setSpacing(14);
 
-    form_ = new QFormLayout;
-    form_->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    form_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form_->setHorizontalSpacing(14);
-    form_->setVerticalSpacing(12);
-    root->addLayout(form_);
+    paramRow_ = new QHBoxLayout;
+    paramRow_->setContentsMargins(0, 0, 0, 0);
+    paramRow_->setSpacing(10);
+    root->addLayout(paramRow_);
 
-    auto makeSpin = [this](int minimum, int maximum, int value) {
-        auto *spin = new QSpinBox(this);
-        spin->setRange(minimum, maximum);
-        spin->setValue(value);
-        spin->setMinimumWidth(120);
-        return spin;
-    };
+    coreCount_ = makeSpinTile(QStringLiteral("调度核心"), 1, 128, 2);
+    fpgaCount_ = makeSpinTile(QStringLiteral("FPGA 通道"), 0, 128, 1);
+    taskCount_ = makeSpinTile(QStringLiteral("任务数量"), 1, 256, 8);
+    modulesNum_ = makeSpinTile(QStringLiteral("模块数量"), 1, 256, 3);
+    maxTasks_ = makeSpinTile(QStringLiteral("模块最大任务数"), 1, 256, 4);
+    areaConstraint_ = makeSpinTile(QStringLiteral("面积约束"), 0, 1000000, 0);
 
-    coreCount_ = makeSpin(1, 128, 2);
-    fpgaCount_ = makeSpin(0, 128, 1);
-    taskCount_ = makeSpin(1, 4096, 8);
-    modulesNum_ = makeSpin(1, 256, 3);
-    maxTasks_ = makeSpin(1, 4096, 4);
-    areaConstraint_ = makeSpin(0, 1000000, 0);
+    link_.frame = new QFrame(this);
+    link_.frame->setProperty("tile", true);
+    auto *linkLayout = new QVBoxLayout(link_.frame);
+    linkLayout->setContentsMargins(12, 8, 12, 8);
+    linkLayout->setSpacing(2);
+    auto *linkLabel = new QLabel(QStringLiteral("划分方式"), link_.frame);
+    linkLabel->setObjectName(QStringLiteral("tileLabel"));
+    linkLayout->addWidget(linkLabel);
+    link_.combo = new QComboBox(link_.frame);
+    link_.combo->setObjectName(QStringLiteral("paramValue"));
+    link_.combo->addItem(QStringLiteral("单链接"), static_cast<int>(embedded::PartitionLink::Single));
+    link_.combo->addItem(QStringLiteral("全链接"), static_cast<int>(embedded::PartitionLink::Full));
+    link_.combo->addItem(QStringLiteral("均链接"), static_cast<int>(embedded::PartitionLink::Average));
+    linkLayout->addWidget(link_.combo);
 
-    auto makeLine = [this](const QString &placeholder) {
-        auto *line = new QLineEdit(this);
-        line->setPlaceholderText(placeholder);
-        line->setClearButtonEnabled(true);
-        return line;
-    };
+    paramRow_->addWidget(coreCount_.frame);
+    paramRow_->addWidget(fpgaCount_.frame);
+    paramRow_->addWidget(taskCount_.frame);
+    paramRow_->addWidget(areaConstraint_.frame);
+    paramRow_->addWidget(modulesNum_.frame);
+    paramRow_->addWidget(maxTasks_.frame);
+    paramRow_->addWidget(link_.frame);
+    paramRow_->addStretch();
 
-    softExec_ = makeLine(QStringLiteral("例如：4, 5, 4, 5, 3"));
-    hardExec_ = makeLine(QStringLiteral("例如：2, 3, 1, 2, 1"));
-    hardwareArea_ = makeLine(QStringLiteral("例如：4, 2, 4, 7, 5"));
-    releaseTime_ = makeLine(QStringLiteral("例如：0, 0, 0, 1, 2"));
-
-    linkBox_ = new QComboBox(this);
-    linkBox_->addItem(QStringLiteral("单链接"), static_cast<int>(embedded::PartitionLink::Single));
-    linkBox_->addItem(QStringLiteral("全链接"), static_cast<int>(embedded::PartitionLink::Full));
-    linkBox_->addItem(QStringLiteral("均链接"), static_cast<int>(embedded::PartitionLink::Average));
-    linkBox_->setMinimumWidth(160);
-
-    matrix_ = new QPlainTextEdit(this);
-    matrix_->setPlaceholderText(QStringLiteral("每行一个任务，元素使用逗号或空格分隔\n0,0,1\n0,0,0\n1,0,0"));
-    matrix_->setMinimumHeight(170);
-    matrix_->setTabChangesFocus(true);
-    QFont mono = matrix_->font();
-    mono.setFamily(QStringLiteral("Menlo"));
-    matrix_->setFont(mono);
-
-    form_->addRow(QStringLiteral("调度核心数"), coreCount_);
-    form_->addRow(QStringLiteral("FPGA 通道数"), fpgaCount_);
-    form_->addRow(QStringLiteral("任务数量"), taskCount_);
-    form_->addRow(QStringLiteral("模块数量"), modulesNum_);
-    form_->addRow(QStringLiteral("模块最大任务数"), maxTasks_);
-    form_->addRow(QStringLiteral("任务软执行时间"), softExec_);
-    form_->addRow(QStringLiteral("任务硬执行时间"), hardExec_);
-    form_->addRow(QStringLiteral("任务面积"), hardwareArea_);
-    form_->addRow(QStringLiteral("面积约束"), areaConstraint_);
-    form_->addRow(QStringLiteral("任务释放时间"), releaseTime_);
-    form_->addRow(QStringLiteral("划分方式"), linkBox_);
-    form_->addRow(QStringLiteral("依赖 / 通信矩阵"), matrix_);
+    tabs_ = new QTabWidget(this);
+    tabs_->setObjectName(QStringLiteral("inputTabs"));
+    tabs_->setDocumentMode(true);
+    tabs_->addTab(makeTaskTab(), QStringLiteral("任务参数"));
+    tabs_->addTab(makeMatrixTab(), QStringLiteral("通信矩阵"));
+    root->addWidget(tabs_, 1);
 
     hint_ = new QLabel(this);
-    hint_->setObjectName("mutedLabel");
+    hint_->setObjectName(QStringLiteral("mutedLabel"));
     hint_->setWordWrap(true);
     root->addWidget(hint_);
 
+    connect(taskCount_.spin, &QSpinBox::valueChanged, this, [this](int value) {
+        resizeTables(value, true);
+    });
+
     setMode(mode_);
+}
+
+TaskInputPanel::Tile TaskInputPanel::makeSpinTile(const QString &label, int minimum, int maximum, int value)
+{
+    Tile tile;
+    tile.frame = new QFrame(this);
+    tile.frame->setProperty("tile", true);
+
+    auto *layout = new QVBoxLayout(tile.frame);
+    layout->setContentsMargins(12, 8, 12, 8);
+    layout->setSpacing(1);
+
+    auto *caption = new QLabel(label, tile.frame);
+    caption->setObjectName(QStringLiteral("tileLabel"));
+    layout->addWidget(caption);
+
+    tile.spin = new QSpinBox(tile.frame);
+    tile.spin->setObjectName(QStringLiteral("paramValue"));
+    tile.spin->setRange(minimum, maximum);
+    tile.spin->setValue(value);
+    tile.spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    tile.spin->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    tile.spin->setCursor(Qt::IBeamCursor);
+    tile.spin->setToolTip(QStringLiteral("点击数字直接编辑"));
+    layout->addWidget(tile.spin);
+
+    return tile;
+}
+
+QWidget *TaskInputPanel::makeTaskTab()
+{
+    auto *page = new QWidget(this);
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 10, 0, 0);
+    layout->setSpacing(8);
+
+    taskTable_ = new QTableWidget(page);
+    taskTable_->setObjectName(QStringLiteral("taskTable"));
+    taskTable_->setShowGrid(false);
+    taskTable_->setAlternatingRowColors(true);
+    taskTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    taskTable_->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::SelectedClicked
+                                | QAbstractItemView::EditKeyPressed);
+    taskTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    taskTable_->horizontalHeader()->setHighlightSections(false);
+    taskTable_->verticalHeader()->setVisible(false);
+    taskTable_->verticalHeader()->setDefaultSectionSize(34);
+    taskTable_->setMinimumHeight(140);
+    layout->addWidget(taskTable_, 1);
+
+    taskHint_ = new QLabel(page);
+    taskHint_->setObjectName(QStringLiteral("mutedLabel"));
+    taskHint_->setWordWrap(true);
+    layout->addWidget(taskHint_);
+
+    return page;
+}
+
+QWidget *TaskInputPanel::makeMatrixTab()
+{
+    auto *page = new QWidget(this);
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 10, 0, 0);
+    layout->setSpacing(8);
+
+    matrixTable_ = new QTableWidget(page);
+    matrixTable_->setObjectName(QStringLiteral("matrixTable"));
+    matrixTable_->setShowGrid(false);
+    matrixTable_->setAlternatingRowColors(false);
+    matrixTable_->setSelectionBehavior(QAbstractItemView::SelectItems);
+    matrixTable_->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::SelectedClicked
+                                  | QAbstractItemView::EditKeyPressed);
+    matrixTable_->horizontalHeader()->setHighlightSections(false);
+    matrixTable_->verticalHeader()->setFixedWidth(48);
+    matrixTable_->verticalHeader()->setDefaultSectionSize(32);
+    matrixTable_->setMinimumHeight(160);
+    layout->addWidget(matrixTable_, 1);
+
+    matrixHint_ = new QLabel(page);
+    matrixHint_->setObjectName(QStringLiteral("mutedLabel"));
+    matrixHint_->setWordWrap(true);
+    layout->addWidget(matrixHint_);
+
+    connect(matrixTable_, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *item) {
+        styleMatrixCell(item);
+    });
+
+    return page;
 }
 
 void TaskInputPanel::setMode(embedded::InputMode mode)
@@ -185,95 +210,248 @@ void TaskInputPanel::updateVisibility()
     const bool modulePartition = mode_ == embedded::InputMode::ModulePartition;
     const bool graphPartition = mode_ == embedded::InputMode::GraphPartition;
     const bool hardwareSoftware = mode_ == embedded::InputMode::HardwareSoftware;
+    const bool hasTaskTable = taskPriority || multiProcessor || hardwareSoftware;
 
-    setFieldVisible(coreCount_, multiProcessor || hardwareSoftware);
-    setFieldVisible(fpgaCount_, hardwareSoftware);
-    setFieldVisible(taskCount_, true);
-    setFieldVisible(modulesNum_, modulePartition);
-    setFieldVisible(maxTasks_, modulePartition);
-    setFieldVisible(softExec_, taskPriority || multiProcessor || hardwareSoftware);
-    setFieldVisible(hardExec_, hardwareSoftware);
-    setFieldVisible(hardwareArea_, hardwareSoftware);
-    setFieldVisible(areaConstraint_, hardwareSoftware);
-    setFieldVisible(releaseTime_, taskPriority || multiProcessor || hardwareSoftware);
-    setFieldVisible(linkBox_, modulePartition);
-    setFieldVisible(matrix_, graphPartition || modulePartition || taskPriority || multiProcessor || hardwareSoftware);
+    coreCount_.frame->setVisible(multiProcessor || hardwareSoftware);
+    fpgaCount_.frame->setVisible(hardwareSoftware);
+    areaConstraint_.frame->setVisible(hardwareSoftware);
+    modulesNum_.frame->setVisible(modulePartition);
+    maxTasks_.frame->setVisible(modulePartition);
+    link_.frame->setVisible(modulePartition);
 
-    if (taskPriority) {
-        hint_->setText(QStringLiteral("任务执行时间、释放时间按任务顺序填写；矩阵为 N×N 依赖关系，0 表示无依赖。"));
+    tabs_->setTabVisible(0, hasTaskTable);
+    if (!hasTaskTable)
+        tabs_->setCurrentIndex(1);
+
+    if (hardwareSoftware) {
+        taskTable_->setColumnCount(5);
+        taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("软执行"),
+                                               QStringLiteral("硬执行"), QStringLiteral("面积"),
+                                               QStringLiteral("释放")});
+        taskHint_->setText(QStringLiteral("双击单元格编辑；任务按行号对应。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；修改任务数量会自动扩展。"));
+        hint_->setText(QStringLiteral("在面积约束下为每个任务选择 CPU 或 FPGA，运行后查看划分关系图和调度甘特图。"));
     } else if (multiProcessor) {
-        hint_->setText(QStringLiteral("填写处理器数量与任务执行时间；调度器会按依赖关系把任务分配到各核心。"));
+        taskTable_->setColumnCount(3);
+        taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("执行时间"),
+                                               QStringLiteral("释放时间")});
+        taskHint_->setText(QStringLiteral("双击单元格编辑任务执行时间和释放时间。"));
+        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，空白表示 0。"));
+        hint_->setText(QStringLiteral("按依赖关系把任务分配到多个处理器核心。"));
+    } else if (taskPriority) {
+        taskTable_->setColumnCount(3);
+        taskTable_->setHorizontalHeaderLabels({QStringLiteral("任务"), QStringLiteral("执行时间"),
+                                               QStringLiteral("释放时间")});
+        taskHint_->setText(QStringLiteral("双击单元格编辑任务执行时间和释放时间。"));
+        matrixHint_->setText(QStringLiteral("N×N 依赖矩阵，空白表示 0。"));
+        hint_->setText(QStringLiteral("按任务优先级对 DAG 进行静态优先级分配。"));
     } else if (modulePartition) {
-        hint_->setText(QStringLiteral("通信矩阵为 N×N 对称矩阵；模块数量/最大任务数用于约束划分结果。"));
-    } else if (graphPartition) {
-        hint_->setText(QStringLiteral("只需填写任务数和 N×N 通信矩阵，KL 算法会把任务划分为两个集合。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；用于单/全/均链接聚类。"));
+        hint_->setText(QStringLiteral("设置模块数量和模块上限，选择聚类方式后运行。"));
     } else {
-        hint_->setText(QStringLiteral("软/硬执行时间、硬件面积与面积约束用于决定任务放在 CPU 还是 FPGA；矩阵为通信开销。"));
+        matrixHint_->setText(QStringLiteral("N×N 通信矩阵，空白表示 0；KL 会划分为两个集合。"));
+        hint_->setText(QStringLiteral("只需要任务数量和通信矩阵。"));
+    }
+
+    resizeTables(taskCount_.spin->value(), false);
+}
+
+void TaskInputPanel::resizeTables(int count, bool preserve)
+{
+    const int rows = std::max(0, count);
+
+    {
+        const QSignalBlocker blocker(taskTable_);
+        const int oldRows = taskTable_->rowCount();
+        taskTable_->setRowCount(rows);
+        for (int row = 0; row < rows; ++row) {
+            if (!preserve || row >= oldRows) {
+                for (int column = 0; column < taskTable_->columnCount(); ++column)
+                    setItem(taskTable_, row, column, column == 0 ? QString::number(row + 1) : QStringLiteral("0"),
+                            column != 0);
+            }
+            taskTable_->setVerticalHeaderItem(row, new QTableWidgetItem(QStringLiteral("T%1").arg(row + 1)));
+        }
+    }
+
+    {
+        const QSignalBlocker blocker(matrixTable_);
+        const int oldRows = matrixTable_->rowCount();
+        const int oldColumns = matrixTable_->columnCount();
+        matrixTable_->setRowCount(rows);
+        matrixTable_->setColumnCount(rows);
+
+        for (int row = 0; row < rows; ++row) {
+            matrixTable_->setVerticalHeaderItem(row, new QTableWidgetItem(QStringLiteral("T%1").arg(row + 1)));
+            for (int column = 0; column < rows; ++column) {
+                if (!preserve || row >= oldRows || column >= oldColumns)
+                    setItem(matrixTable_, row, column, QString());
+            }
+        }
+
+        QStringList headers;
+        for (int column = 0; column < rows; ++column)
+            headers << QStringLiteral("T%1").arg(column + 1);
+        matrixTable_->setHorizontalHeaderLabels(headers);
+
+        if (rows <= 12) {
+            matrixTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        } else {
+            matrixTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+            matrixTable_->horizontalHeader()->setDefaultSectionSize(42);
+        }
+    }
+
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < rows; ++column)
+            styleMatrixCell(matrixTable_->item(row, column));
     }
 }
 
-void TaskInputPanel::setFieldVisible(QWidget *field, bool visible)
+void TaskInputPanel::styleMatrixCell(QTableWidgetItem *item)
 {
-    form_->setRowVisible(field, visible);
+    if (!item)
+        return;
+
+    const QString text = item->text().trimmed();
+    bool ok = true;
+    const int value = text.isEmpty() ? 0 : text.toInt(&ok);
+
+    if (!ok || value < 0) {
+        item->setBackground(QColor(QStringLiteral("#FDECEA")));
+        item->setForeground(QColor(QStringLiteral("#B3261E")));
+        return;
+    }
+
+    if (value == 0) {
+        item->setBackground(QColor(Qt::white));
+        item->setForeground(QColor(QStringLiteral("#94A3B8")));
+    } else {
+        item->setBackground(QColor(QStringLiteral("#E8F0FE")));
+        item->setForeground(QColor(QStringLiteral("#1B2559")));
+    }
+}
+
+int TaskInputPanel::readTaskValue(int row, int column, const QString &name, QString *error) const
+{
+    QTableWidgetItem *item = taskTable_->item(row, column);
+    const QString text = item ? item->text().trimmed() : QString();
+    if (text.isEmpty())
+        return 0;
+
+    bool ok = false;
+    const int value = text.toInt(&ok);
+    if (!ok || value < 0) {
+        if (error)
+            *error = QStringLiteral("第 %1 行的%2无效：“%3”").arg(row + 1).arg(name, text);
+        return -1;
+    }
+    return value;
 }
 
 void TaskInputPanel::setValues(const embedded::TaskSet &taskSet)
 {
+    {
+        const QSignalBlocker blocker(taskCount_.spin);
+        taskCount_.spin->setValue(taskSet.taskCount);
+    }
     if (taskSet.coreCount > 0)
-        coreCount_->setValue(taskSet.coreCount);
-    fpgaCount_->setValue(taskSet.fpgaCount);
-    taskCount_->setValue(taskSet.taskCount);
+        coreCount_.spin->setValue(taskSet.coreCount);
+    fpgaCount_.spin->setValue(taskSet.fpgaCount);
     if (taskSet.modulesNum > 0)
-        modulesNum_->setValue(taskSet.modulesNum);
+        modulesNum_.spin->setValue(taskSet.modulesNum);
     if (taskSet.maxTasksPerModule > 0)
-        maxTasks_->setValue(taskSet.maxTasksPerModule);
-    areaConstraint_->setValue(taskSet.areaConstraint);
-
-    softExec_->setText(joinInts(taskSet.softExecTime));
-    hardExec_->setText(joinInts(taskSet.hardExecTime));
-    hardwareArea_->setText(joinInts(taskSet.hardwareArea));
-    releaseTime_->setText(joinInts(taskSet.releaseTime));
-    for (QLineEdit *line : {softExec_, hardExec_, hardwareArea_, releaseTime_})
-        line->setCursorPosition(0);
-    matrix_->setPlainText(formatMatrix(taskSet.communicationCost));
-    matrix_->moveCursor(QTextCursor::Start);
+        maxTasks_.spin->setValue(taskSet.maxTasksPerModule);
+    areaConstraint_.spin->setValue(taskSet.areaConstraint);
     setLink(taskSet.link);
+
+    resizeTables(taskSet.taskCount, false);
+
+    const QSignalBlocker taskBlocker(taskTable_);
+    const QSignalBlocker matrixBlocker(matrixTable_);
+    for (int row = 0; row < taskSet.taskCount; ++row) {
+        if (mode_ == embedded::InputMode::HardwareSoftware) {
+            setItem(taskTable_, row, 1, QString::number(taskSet.softExecTime[row]), true);
+            setItem(taskTable_, row, 2, QString::number(taskSet.hardExecTime[row]), true);
+            setItem(taskTable_, row, 3, QString::number(taskSet.hardwareArea[row]), true);
+            setItem(taskTable_, row, 4, QString::number(taskSet.releaseTime[row]), true);
+        } else if (mode_ == embedded::InputMode::TaskPriority || mode_ == embedded::InputMode::MultiProcessor) {
+            setItem(taskTable_, row, 1, QString::number(taskSet.softExecTime[row]), true);
+            setItem(taskTable_, row, 2, QString::number(taskSet.releaseTime[row]), true);
+        }
+    }
+
+    for (int row = 0; row < taskSet.taskCount; ++row) {
+        for (int column = 0; column < taskSet.taskCount; ++column)
+            setItem(matrixTable_, row, column, matrixText(taskSet.communicationCost[row][column]));
+    }
+
+    for (int row = 0; row < taskSet.taskCount; ++row) {
+        for (int column = 0; column < taskSet.taskCount; ++column)
+            styleMatrixCell(matrixTable_->item(row, column));
+    }
 }
 
 embedded::TaskSet TaskInputPanel::values(QString *error) const
 {
     embedded::TaskSet taskSet;
-    taskSet.taskCount = taskCount_->value();
-    taskSet.coreCount = coreCount_->value();
-    taskSet.fpgaCount = fpgaCount_->value();
-    taskSet.modulesNum = modulesNum_->value();
-    taskSet.maxTasksPerModule = maxTasks_->value();
-    taskSet.areaConstraint = areaConstraint_->value();
+    taskSet.taskCount = taskCount_.spin->value();
+    taskSet.coreCount = coreCount_.spin->value();
+    taskSet.fpgaCount = fpgaCount_.spin->value();
+    taskSet.modulesNum = modulesNum_.spin->value();
+    taskSet.maxTasksPerModule = maxTasks_.spin->value();
+    taskSet.areaConstraint = areaConstraint_.spin->value();
     taskSet.link = link();
 
     const int n = taskSet.taskCount;
 
-    if (mode_ == embedded::InputMode::TaskPriority || mode_ == embedded::InputMode::MultiProcessor
-        || mode_ == embedded::InputMode::HardwareSoftware) {
-        if (!parseIntList(softExec_->text(), n, QStringLiteral("任务软执行时间"), &taskSet.softExecTime, error))
-            return {};
-    }
-
     if (mode_ == embedded::InputMode::HardwareSoftware) {
-        if (!parseIntList(hardExec_->text(), n, QStringLiteral("任务硬执行时间"), &taskSet.hardExecTime, error))
-            return {};
-        if (!parseIntList(hardwareArea_->text(), n, QStringLiteral("任务面积"), &taskSet.hardwareArea, error))
-            return {};
+        taskSet.softExecTime.resize(n);
+        taskSet.hardExecTime.resize(n);
+        taskSet.hardwareArea.resize(n);
+        taskSet.releaseTime.resize(n);
+        for (int row = 0; row < n; ++row) {
+            const int soft = readTaskValue(row, 1, QStringLiteral("软执行时间"), error);
+            const int hard = readTaskValue(row, 2, QStringLiteral("硬执行时间"), error);
+            const int area = readTaskValue(row, 3, QStringLiteral("面积"), error);
+            const int release = readTaskValue(row, 4, QStringLiteral("释放时间"), error);
+            if (soft < 0 || hard < 0 || area < 0 || release < 0)
+                return {};
+            taskSet.softExecTime[row] = soft;
+            taskSet.hardExecTime[row] = hard;
+            taskSet.hardwareArea[row] = area;
+            taskSet.releaseTime[row] = release;
+        }
+    } else if (mode_ == embedded::InputMode::TaskPriority || mode_ == embedded::InputMode::MultiProcessor) {
+        taskSet.softExecTime.resize(n);
+        taskSet.releaseTime.resize(n);
+        for (int row = 0; row < n; ++row) {
+            const int exec = readTaskValue(row, 1, QStringLiteral("执行时间"), error);
+            const int release = readTaskValue(row, 2, QStringLiteral("释放时间"), error);
+            if (exec < 0 || release < 0)
+                return {};
+            taskSet.softExecTime[row] = exec;
+            taskSet.releaseTime[row] = release;
+        }
     }
 
-    if (mode_ == embedded::InputMode::TaskPriority || mode_ == embedded::InputMode::MultiProcessor
-        || mode_ == embedded::InputMode::HardwareSoftware) {
-        if (!parseIntList(releaseTime_->text(), n, QStringLiteral("任务释放时间"), &taskSet.releaseTime, error, true))
-            return {};
+    taskSet.communicationCost.assign(n, std::vector<int>(n, 0));
+    for (int row = 0; row < n; ++row) {
+        for (int column = 0; column < n; ++column) {
+            QTableWidgetItem *item = matrixTable_->item(row, column);
+            const QString text = item ? item->text().trimmed() : QString();
+            if (text.isEmpty())
+                continue;
+            bool ok = false;
+            const int value = text.toInt(&ok);
+            if (!ok || value < 0) {
+                if (error)
+                    *error = QStringLiteral("通信矩阵第 %1 行第 %2 列无效：“%3”").arg(row + 1).arg(column + 1).arg(text);
+                return {};
+            }
+            taskSet.communicationCost[row][column] = value;
+        }
     }
-
-    if (!parseMatrixText(matrix_->toPlainText(), n, &taskSet.communicationCost, error))
-        return {};
 
     return taskSet;
 }
@@ -299,22 +477,32 @@ bool TaskInputPanel::loadFile(const QString &path, QString *error)
 
 void TaskInputPanel::clear()
 {
-    softExec_->clear();
-    hardExec_->clear();
-    hardwareArea_->clear();
-    releaseTime_->clear();
-    matrix_->clear();
-    areaConstraint_->setValue(0);
+    const QSignalBlocker taskBlocker(taskTable_);
+    const QSignalBlocker matrixBlocker(matrixTable_);
+
+    for (int row = 0; row < taskTable_->rowCount(); ++row) {
+        for (int column = 1; column < taskTable_->columnCount(); ++column)
+            setItem(taskTable_, row, column, QStringLiteral("0"));
+    }
+    for (int row = 0; row < matrixTable_->rowCount(); ++row) {
+        for (int column = 0; column < matrixTable_->columnCount(); ++column)
+            setItem(matrixTable_, row, column, QString());
+    }
+    for (int row = 0; row < matrixTable_->rowCount(); ++row) {
+        for (int column = 0; column < matrixTable_->columnCount(); ++column)
+            styleMatrixCell(matrixTable_->item(row, column));
+    }
+    areaConstraint_.spin->setValue(0);
 }
 
 embedded::PartitionLink TaskInputPanel::link() const
 {
-    return static_cast<embedded::PartitionLink>(linkBox_->currentData().toInt());
+    return static_cast<embedded::PartitionLink>(link_.combo->currentData().toInt());
 }
 
 void TaskInputPanel::setLink(embedded::PartitionLink link)
 {
-    const int index = linkBox_->findData(static_cast<int>(link));
+    const int index = link_.combo->findData(static_cast<int>(link));
     if (index >= 0)
-        linkBox_->setCurrentIndex(index);
+        link_.combo->setCurrentIndex(index);
 }

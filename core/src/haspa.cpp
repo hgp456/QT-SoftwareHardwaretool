@@ -464,7 +464,7 @@ int haspa::run()
         ganttInfo[i].fpganumber=0;
     }
 
-    output = "Orange means it's done by software. Red means it's done by hardware.\n";
+    output = "青色 = 软件实现，珊瑚色 = 硬件实现。\n";
     output += "SquareUsed:" + std::to_string(squareused) + "\nRuntime:" + std::to_string(runtime);
 
     return 0;

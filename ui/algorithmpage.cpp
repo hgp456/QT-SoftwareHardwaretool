@@ -16,10 +16,14 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSplitter>
+#include <QTabWidget>
+#include <QTimer>
 #include <QStyle>
 #include <QVBoxLayout>
 
@@ -72,21 +76,20 @@ void AlgorithmPage::buildUi()
         return;
     }
 
-    auto *splitter = new QSplitter(Qt::Horizontal, this);
-    splitter->setChildrenCollapsible(false);
-    root->addWidget(splitter, 1);
+    splitter_ = new QSplitter(Qt::Horizontal, this);
+    splitter_->setChildrenCollapsible(false);
+    root->addWidget(splitter_, 1);
 
-    auto *inputCard = new QFrame(splitter);
-    inputCard->setProperty("card", true);
-    inputCard->setMinimumWidth(320);
-    inputCard->setMaximumWidth(480);
-    auto *inputLayout = new QVBoxLayout(inputCard);
+    inputCard_ = new QFrame(splitter_);
+    inputCard_->setProperty("card", true);
+    inputCard_->setFixedWidth(480);
+    auto *inputLayout = new QVBoxLayout(inputCard_);
     inputLayout->setContentsMargins(16, 16, 16, 16);
     inputLayout->setSpacing(12);
 
-    auto *importButton = makeButton(QStringLiteral("从文件导入"), inputCard);
-    auto *sampleButton = makeButton(QStringLiteral("载入示例"), inputCard);
-    auto *clearButton = makeButton(QStringLiteral("清空"), inputCard);
+    auto *importButton = makeButton(QStringLiteral("从文件导入"), inputCard_);
+    auto *sampleButton = makeButton(QStringLiteral("载入示例"), inputCard_);
+    auto *clearButton = makeButton(QStringLiteral("清空"), inputCard_);
 
     auto *topButtons = new QHBoxLayout;
     topButtons->setContentsMargins(0, 0, 0, 0);
@@ -96,16 +99,18 @@ void AlgorithmPage::buildUi()
     topButtons->addWidget(clearButton);
     inputLayout->addLayout(topButtons);
 
-    auto *scroll = new QScrollArea(inputCard);
+    auto *scroll = new QScrollArea(inputCard_);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     input_ = new TaskInputPanel(scroll);
+    input_->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
     scroll->setWidget(input_);
     inputLayout->addWidget(scroll, 1);
 
-    batchButton_ = makeButton(QStringLiteral("批量运行"), inputCard);
+    batchButton_ = makeButton(QStringLiteral("批量运行"), inputCard_);
     batchButton_->setVisible(spec_.supportsBatch);
-    runButton_ = makeButton(QStringLiteral("运行"), inputCard);
+    runButton_ = makeButton(QStringLiteral("运行"), inputCard_);
     runButton_->setProperty("role", "primary");
     runButton_->setDefault(true);
 
@@ -116,18 +121,24 @@ void AlgorithmPage::buildUi()
     runButtons->addWidget(runButton_);
     inputLayout->addLayout(runButtons);
 
-    status_ = new QLabel(inputCard);
+    status_ = new QLabel(inputCard_);
     status_->setObjectName("mutedLabel");
     status_->setWordWrap(true);
     inputLayout->addWidget(status_);
 
-    splitter->addWidget(inputCard);
+    splitter_->addWidget(inputCard_);
 
-    result_ = new ResultView(splitter);
-    splitter->addWidget(result_);
-    splitter->setStretchFactor(0, 0);
-    splitter->setStretchFactor(1, 1);
-    splitter->setSizes({360, 860});
+    result_ = new ResultView(splitter_);
+    splitter_->addWidget(result_);
+    splitter_->setStretchFactor(0, 0);
+    splitter_->setStretchFactor(1, 1);
+    splitter_->setSizes({400, 860});
+
+    narrowTabs_ = new QTabWidget(this);
+    narrowTabs_->setObjectName(QStringLiteral("narrowTabs"));
+    narrowTabs_->setDocumentMode(true);
+    narrowTabs_->hide();
+    root->addWidget(narrowTabs_, 1);
 
     input_->setMode(spec_.mode);
     setStatus(QStringLiteral("准备就绪"));
@@ -137,6 +148,50 @@ void AlgorithmPage::buildUi()
     connect(clearButton, &QPushButton::clicked, this, &AlgorithmPage::clearAll);
     connect(runButton_, &QPushButton::clicked, this, &AlgorithmPage::runAlgorithm);
     connect(batchButton_, &QPushButton::clicked, this, &AlgorithmPage::runBatch);
+}
+
+void AlgorithmPage::applyResponsiveLayout(bool narrow)
+{
+    if (narrow == narrowMode_ || !splitter_ || !narrowTabs_)
+        return;
+
+    narrowMode_ = narrow;
+    if (narrow) {
+        splitter_->hide();
+        inputCard_->setMinimumWidth(0);
+        inputCard_->setMaximumWidth(QWIDGETSIZE_MAX);
+        inputCard_->setMaximumHeight(QWIDGETSIZE_MAX);
+        narrowTabs_->addTab(inputCard_, QStringLiteral("任务输入"));
+        narrowTabs_->addTab(result_, QStringLiteral("运行结果"));
+        narrowTabs_->setCurrentIndex(0);
+        narrowTabs_->show();
+        layout()->activate();
+    } else {
+        while (narrowTabs_->count() > 0)
+            narrowTabs_->removeTab(0);
+        narrowTabs_->hide();
+        inputCard_->setFixedWidth(480);
+        inputCard_->setMaximumHeight(QWIDGETSIZE_MAX);
+        splitter_->insertWidget(0, inputCard_);
+        splitter_->insertWidget(1, result_);
+        splitter_->setSizes({500, 800});
+        splitter_->show();
+        layout()->activate();
+        splitter_->updateGeometry();
+    }
+}
+
+void AlgorithmPage::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (isVisible())
+        applyResponsiveLayout(width() < 1100);
+}
+
+void AlgorithmPage::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    QTimer::singleShot(0, this, [this] { applyResponsiveLayout(width() < 1100); });
 }
 
 void AlgorithmPage::setStatus(const QString &text, bool error)
@@ -234,6 +289,8 @@ void AlgorithmPage::runAlgorithm()
     if (data.title.isEmpty())
         data.title = spec_.title;
     result_->setResult(data);
+    if (narrowMode_ && narrowTabs_)
+        narrowTabs_->setCurrentWidget(result_);
     setStatus(QStringLiteral("完成，用时 %1 ms").arg(elapsedMs));
 }
 
