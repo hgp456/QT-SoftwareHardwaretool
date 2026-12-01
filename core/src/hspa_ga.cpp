@@ -1,6 +1,7 @@
 #include "hspa_ga.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <random>
 #include <string>

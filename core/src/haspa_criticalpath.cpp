@@ -2,6 +2,7 @@
 #include "haspa.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdlib>
 #include <deque>
 #include <iostream>

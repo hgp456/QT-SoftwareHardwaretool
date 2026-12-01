@@ -1,6 +1,7 @@
 #include "mmm.h"
 
 #include <climits>
+#include <cstdint>
 #include <vector>
 
 namespace embedded {

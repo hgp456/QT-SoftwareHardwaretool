@@ -1,6 +1,7 @@
 #include "kl.h"
 
 #include <cstdlib>
+#include <cstdint>
 #include <ctime>
 #include <string>
 

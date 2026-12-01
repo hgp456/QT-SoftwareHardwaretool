@@ -1,4 +1,5 @@
 #include "haspa_hga.h"
+#include <climits>
 #include <vector>
 #include "taspa.h"
 #include "haspa_hg.h"
@@ -98,7 +99,7 @@ static int taspaPrivalueCalculate(int tasknum)
 
 #define IDLE 0
 #define BUSY 1
-struct coretype
+struct hspa_hga_coretype
 {
     int runningtask;
     int status=IDLE;//状态idel busy 空闲或忙碌
@@ -106,8 +107,8 @@ struct coretype
     int idletime=0;
 };
 
-static std::vector<coretype> cpu;
-static std::vector<coretype> fpga;
+static std::vector<hspa_hga_coretype> cpu;
+static std::vector<hspa_hga_coretype> fpga;
 
 
 
