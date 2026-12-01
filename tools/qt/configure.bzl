@@ -149,12 +149,15 @@ def _qt_repository_impl(rctx):
         elif is_windows:
             linkopts = [
                 "/LIBPATH:" + libraries,
-                module + ".lib",
+                "Qt6" + module + ".lib",
             ]
         else:
-            # Use the absolute shared-library path. Linux Bazel linkers can
-            # drop bare -lQt6* flags under --as-needed/response files.
-            linkopts = [libraries + "/lib" + module + ".so"]
+            # Linux Qt libraries are libQt6<Module>.so (Qt6 prefix), unlike
+            # macOS frameworks, which are Qt<Module>.framework.
+            linkopts = [
+                "-L" + libraries,
+                "-lQt6" + module,
+            ]
             if module == "QtCore":
                 linkopts.append("-Wl,-rpath," + libraries)
 
