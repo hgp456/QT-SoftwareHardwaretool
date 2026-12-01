@@ -149,14 +149,14 @@ def _qt_repository_impl(rctx):
         elif is_windows:
             linkopts = [
                 "/LIBPATH:" + libraries,
-                "Qt6" + module + ".lib",
+                "Qt6" + module[2:] + ".lib",
             ]
         else:
             # Linux Qt libraries are libQt6<Module>.so (Qt6 prefix), unlike
             # macOS frameworks, which are Qt<Module>.framework.
             linkopts = [
                 "-L" + libraries,
-                "-lQt6" + module,
+                "-lQt6" + module[2:],
             ]
             if module == "QtCore":
                 linkopts.append("-Wl,-rpath," + libraries)
