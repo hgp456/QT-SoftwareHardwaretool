@@ -6,6 +6,7 @@
 #include "theme.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFile>
@@ -99,13 +100,14 @@ ResultView::ResultView(QWidget *parent)
     placeholderLayout->addWidget(placeholderText);
     stack_->addWidget(placeholder);
 
-    content_ = new QSplitter(Qt::Horizontal, this);
+    content_ = new QSplitter(Qt::Vertical, this);
     content_->setChildrenCollapsible(false);
 
     textPanel_ = new QWidget(content_);
+    textPanel_->setObjectName(QStringLiteral("consolePanel"));
     auto *textLayout = new QVBoxLayout(textPanel_);
-    textLayout->setContentsMargins(0, 0, 0, 0);
-    textLayout->setSpacing(6);
+    textLayout->setContentsMargins(14, 10, 14, 12);
+    textLayout->setSpacing(8);
     auto *outputRow = new QHBoxLayout;
     outputRow->setContentsMargins(0, 0, 0, 0);
     outputRow->setSpacing(8);
@@ -114,21 +116,32 @@ ResultView::ResultView(QWidget *parent)
     outputLabel->setObjectName(QStringLiteral("panelLabel"));
     outputRow->addWidget(outputLabel);
     outputRow->addStretch();
+    consoleMeta_ = new QLabel(QStringLiteral("0 行"), textPanel_);
+    consoleMeta_->setObjectName(QStringLiteral("consoleMeta"));
+    outputRow->addWidget(consoleMeta_);
+    auto *copyButton = new QPushButton(QStringLiteral("复制"), textPanel_);
+    copyButton->setObjectName(QStringLiteral("consoleButton"));
+    copyButton->setCursor(Qt::PointingHandCursor);
+    outputRow->addWidget(copyButton);
     textLayout->addLayout(outputRow);
+
     textEdit_ = new QPlainTextEdit(textPanel_);
     textEdit_->setReadOnly(true);
     textEdit_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     textEdit_->setObjectName("resultText");
-    textEdit_->setMinimumWidth(180);
+    textEdit_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    textEdit_->setMinimumHeight(140);
     textLayout->addWidget(textEdit_, 1);
+    textPanel_->setMinimumHeight(160);
+    textPanel_->setMaximumHeight(280);
     content_->addWidget(textPanel_);
 
     tabs_ = new QTabWidget(content_);
     tabs_->setDocumentMode(true);
     content_->addWidget(tabs_);
-    content_->setStretchFactor(0, 2);
-    content_->setStretchFactor(1, 3);
-    content_->setSizes({280, 720});
+    content_->setStretchFactor(0, 0);
+    content_->setStretchFactor(1, 1);
+    content_->setSizes({180, 580});
     stack_->addWidget(content_);
 
     // Graph page.
@@ -213,6 +226,10 @@ ResultView::ResultView(QWidget *parent)
             fitGanttToWidth();
     });
 
+    connect(copyButton, &QPushButton::clicked, this, [this] {
+        QApplication::clipboard()->setText(result_.text);
+    });
+
     connect(exportTextButton, &QPushButton::clicked, this, &ResultView::exportText);
     connect(exportGraphButton, &QPushButton::clicked, this, &ResultView::exportGraph);
     connect(exportGanttButton, &QPushButton::clicked, this, &ResultView::exportGantt);
@@ -233,6 +250,7 @@ void ResultView::setResult(const ResultData &result)
     statusChip_->style()->unpolish(statusChip_);
     statusChip_->style()->polish(statusChip_);
     textEdit_->setPlainText(result.text.isEmpty() ? tr("（该算法没有返回文本结果）") : result.text);
+    consoleMeta_->setText(tr("%1 行").arg(result.text.isEmpty() ? 0 : result.text.count(QLatin1Char('\n')) + 1));
 
     graphStatus_->hide();
     graphStatus_->clear();
@@ -274,6 +292,7 @@ void ResultView::clear()
     graphView_->clearSvg();
     ganttWidget_->setData({});
     textEdit_->clear();
+    consoleMeta_->setText(tr("0 行"));
     titleLabel_->setText(tr("运行结果"));
     subtitleLabel_->setText(tr("导入或填写任务数据后点击“运行”"));
     statusChip_->setText(tr("等待运行"));
@@ -361,12 +380,8 @@ void ResultView::fitGanttToWidth()
 void ResultView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    if (!content_)
-        return;
-    const Qt::Orientation orientation = width() < 760 ? Qt::Vertical : Qt::Horizontal;
-    if (content_->orientation() != orientation) {
-        content_->setOrientation(orientation);
-        content_->setSizes(orientation == Qt::Vertical ? QList<int>{180, 540} : QList<int>{280, 720});
+    if (content_) {
+        content_->setSizes({180, 600});
     }
     QTimer::singleShot(0, this, [this] {
         graphView_->fitToView();

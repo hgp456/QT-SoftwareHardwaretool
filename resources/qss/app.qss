@@ -541,3 +541,88 @@ QProgressBar::chunk {
     background: #B85C38;
     border-radius: 4px;
 }
+
+/* Result console: full-width readout above the graph. */
+QWidget#consolePanel {
+    background: #0E211C;
+    border: 1px solid #1E3A30;
+    border-radius: 10px;
+}
+
+QLabel#consoleMeta {
+    color: #7F9B8E;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 9px;
+}
+
+QPushButton#consoleButton {
+    background: transparent;
+    color: #C8D6CF;
+    border: 1px solid #2A4A3D;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 10px;
+}
+
+QPushButton#consoleButton:hover {
+    background: #16352C;
+    border-color: #3A5A4E;
+    color: #F7F3EA;
+}
+
+QPlainTextEdit#resultText {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: #D6E4DD;
+    selection-background-color: #B85C38;
+}
+
+/* Thin instrument scrollbars. */
+QScrollBar:vertical {
+    background: transparent;
+    width: 9px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #2A4A3D;
+    min-height: 26px;
+    border-radius: 4px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #3A5A4E;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 9px;
+    margin: 0;
+}
+
+QScrollBar::handle:horizontal {
+    background: #CFC8B9;
+    min-width: 26px;
+    border-radius: 4px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: #B8B1A1;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0;
+}
+
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background: transparent;
+}

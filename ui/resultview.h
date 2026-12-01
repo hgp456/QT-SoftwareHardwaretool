@@ -39,6 +39,7 @@ private:
     QLabel *titleLabel_ = nullptr;
     QLabel *subtitleLabel_ = nullptr;
     QLabel *statusChip_ = nullptr;
+    QLabel *consoleMeta_ = nullptr;
     QStackedWidget *stack_ = nullptr;
     QSplitter *content_ = nullptr;
     QTabWidget *tabs_ = nullptr;
