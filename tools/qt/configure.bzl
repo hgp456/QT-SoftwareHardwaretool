@@ -106,8 +106,6 @@ def _qt_repository_impl(rctx):
     is_windows = "windows" in rctx.os.name.lower()
 
     rctx.file("include/.keep", "")
-    if not is_macos and not is_windows:
-        rctx.file("lib/.keep", "")
     for module in _QT_MODULES:
         # Homebrew/macOS ships "forwarding" headers under include/QtCore that
         # rely on Clang's framework include_next mechanism. Symlinking the
@@ -118,12 +116,6 @@ def _qt_repository_impl(rctx):
             source = headers + "/" + module
         if rctx.path(source).exists:
             rctx.symlink(source, "include/" + module)
-        if not is_macos and not is_windows:
-            shared = libraries + "/lib" + module + ".so"
-            rctx.download(
-                url = "file://" + shared,
-                output = "lib/lib" + module + ".so",
-            )
 
     for tool in ["moc", "rcc", "uic"]:
         executable = libexecs + "/" + tool
@@ -160,10 +152,9 @@ def _qt_repository_impl(rctx):
                 module + ".lib",
             ]
         else:
-            linkopts = [
-                "-L" + libraries,
-                "-l" + module,
-            ]
+            # Use the absolute shared-library path. Linux Bazel linkers can
+            # drop bare -lQt6* flags under --as-needed/response files.
+            linkopts = [libraries + "/lib" + module + ".so"]
             if module == "QtCore":
                 linkopts.append("-Wl,-rpath," + libraries)
 
@@ -172,34 +163,17 @@ def _qt_repository_impl(rctx):
             if rctx.path(headers + "/" + dep).exists:
                 deps.append(":" + dep)
 
-        if not is_macos and not is_windows:
-            # Link the shared library as a proper Bazel input instead of a
-            # bare -l flag. This keeps Qt symbols resolved with gold/lld.
-            linkopts = ["-Wl,-rpath," + libraries] if module == "QtCore" else []
-            lines.extend([
-                "cc_library(",
-                '    name = "%s",' % module,
-                '    srcs = ["lib/lib%s.so"],' % module,
-                '    hdrs = glob(["include/%s/**"]),' % module,
-                '    includes = ["include", "include/%s"],' % module,
-                '    copts = %s,' % repr(copts),
-                '    linkopts = %s,' % repr(linkopts),
-                '    deps = %s,' % repr(deps),
-                ')',
-                "",
-            ])
-        else:
-            lines.extend([
-                "cc_library(",
-                '    name = "%s",' % module,
-                '    hdrs = glob(["include/%s/**"]),' % module,
-                '    includes = ["include", "include/%s"],' % module,
-                '    copts = %s,' % repr(copts),
-                '    linkopts = %s,' % repr(linkopts),
-                '    deps = %s,' % repr(deps),
-                ')',
-                "",
-            ])
+        lines.extend([
+            "cc_library(",
+            '    name = "%s",' % module,
+            '    hdrs = glob(["include/%s/**"]),' % module,
+            '    includes = ["include", "include/%s"],' % module,
+            '    copts = %s,' % repr(copts),
+            '    linkopts = %s,' % repr(linkopts),
+            '    deps = %s,' % repr(deps),
+            ')',
+            "",
+        ])
 
     rctx.file("BUILD.bazel", "\n".join(lines))
 
