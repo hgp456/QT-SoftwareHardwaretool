@@ -3,9 +3,12 @@
 
 #include <QHash>
 #include <QMainWindow>
+#include <QVector>
 
 class AlgorithmPage;
+class QGridLayout;
 class QListWidget;
+class QResizeEvent;
 class QStackedWidget;
 
 class MainWindow : public QMainWindow
@@ -21,6 +24,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void buildUi();
@@ -29,11 +33,14 @@ private:
     QWidget *buildStartPage();
     void showHelp();
     void showAbout();
+    void relayoutStartCards();
 
     QListWidget *nav_ = nullptr;
     QStackedWidget *stack_ = nullptr;
     QWidget *sidebar_ = nullptr;
     QHash<QString, int> pageIndex_;
+    QGridLayout *cardsGrid_ = nullptr;
+    QVector<QWidget *> cards_;
 };
 
 #endif // EMBEDDED_TOOL_MAINWINDOW_H

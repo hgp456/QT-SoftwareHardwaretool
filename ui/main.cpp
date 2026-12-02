@@ -19,6 +19,8 @@ int main(int argc, char *argv[])
     bool helpSmoke = false;
     bool helpDemo = false;
     bool uiSmoke = false;
+    bool windowed = false;
+    bool cocoa = false;
     QString screenshotPath;
     QString pageId;
     QSize windowSize;
@@ -37,6 +39,10 @@ int main(int argc, char *argv[])
             helpDemo = true;
         } else if (argument == QStringLiteral("--ui-smoke")) {
             uiSmoke = true;
+        } else if (argument == QStringLiteral("--windowed")) {
+            windowed = true;
+        } else if (argument == QStringLiteral("--cocoa")) {
+            cocoa = true;
         } else if (argument == QStringLiteral("--page") && i + 1 < argc) {
             pageId = QString::fromLocal8Bit(argv[++i]);
         } else if (argument == QStringLiteral("--screenshot") && i + 1 < argc) {
@@ -48,7 +54,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    if (smokeTest || !screenshotPath.isEmpty())
+    if (smokeTest || (!screenshotPath.isEmpty() && !cocoa))
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
@@ -99,6 +105,11 @@ int main(int argc, char *argv[])
     if (windowSize.isValid())
         window.resize(windowSize);
     window.show();
+    if (windowed) {
+        window.setWindowState(Qt::WindowNoState);
+        if (windowSize.isValid())
+            window.resize(windowSize);
+    }
 
     if (!pageId.isEmpty())
         window.showPage(pageId);

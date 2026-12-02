@@ -282,11 +282,7 @@ void ResultView::setResult(const ResultData &result)
     summaryView_->setText(rawText);
     consoleMeta_->setText(tr("%1 行").arg(result.text.isEmpty() ? 0 : result.text.count(QLatin1Char('\n')) + 1));
     QTimer::singleShot(0, this, [this] {
-        if (!content_)
-            return;
-        const int maxHeight = content_->width() > 700 ? 230 : 340;
-        const int height = qBound(160, summaryView_->preferredHeight() + 52, maxHeight);
-        content_->setSizes({height, qMax(200, content_->height() - height)});
+        adjustTextHeight();
         graphView_->fitToView();
         fitGanttToWidth();
     });
@@ -400,6 +396,23 @@ void ResultView::exportGantt()
                         : ganttWidget_->savePng(path);
     if (!ok)
         QMessageBox::warning(this, tr("导出失败"), tr("无法写入图片文件。"));
+}
+
+void ResultView::setCompact(bool compact)
+{
+    if (compact_ == compact)
+        return;
+    compact_ = compact;
+    QTimer::singleShot(0, this, [this] { adjustTextHeight(); });
+}
+
+void ResultView::adjustTextHeight()
+{
+    if (!content_)
+        return;
+    const int maxHeight = compact_ ? 230 : 420;
+    const int height = qBound(160, summaryView_->preferredHeight() + 52, maxHeight);
+    content_->setSizes({height, qMax(200, content_->height() - height)});
 }
 
 void ResultView::fitGanttToWidth()

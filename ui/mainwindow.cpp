@@ -10,6 +10,9 @@
 #include <QCloseEvent>
 #include <QFrame>
 #include <QGridLayout>
+#include <QGuiApplication>
+#include <QResizeEvent>
+#include <QScreen>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -21,6 +24,7 @@
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace {
@@ -74,8 +78,13 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(QStringLiteral("智能嵌入式系统课程工具"));
     setWindowIcon(QIcon(QStringLiteral(":/images/logo.ico")));
-    setMinimumSize(1080, 720);
-    resize(1360, 860);
+    setMinimumSize(900, 600);
+
+    const QRect available = QGuiApplication::primaryScreen()->availableGeometry();
+    const QSize target(qMin(1360, static_cast<int>(available.width() * 0.92)),
+                      qMin(860, static_cast<int>(available.height() * 0.90)));
+    resize(target);
+    move(available.center() - rect().center());
 
     buildUi();
     buildMenu();
@@ -85,8 +94,14 @@ MainWindow::MainWindow(QWidget *parent)
     if (!geometry.isEmpty())
         restoreGeometry(geometry);
 
+    if (width() > available.width() || height() > available.height())
+        resize(qMin(width(), available.width()), qMin(height(), available.height()));
+    if (available.width() < 1280 || available.height() < 760)
+        setWindowState(windowState() | Qt::WindowMaximized);
+
     statusBar()->showMessage(QStringLiteral("就绪"));
     nav_->setCurrentRow(0);
+    relayoutStartCards();
 }
 
 MainWindow::~MainWindow() = default;
@@ -237,10 +252,10 @@ QWidget *MainWindow::buildStartPage()
     applySoftShadow(hero, 40, 14, QColor(30, 42, 74, 64));
     layout->addWidget(hero);
 
-    auto *grid = new QGridLayout;
-    grid->setHorizontalSpacing(16);
-    grid->setVerticalSpacing(16);
-    layout->addLayout(grid);
+    cardsGrid_ = new QGridLayout;
+    cardsGrid_->setHorizontalSpacing(16);
+    cardsGrid_->setVerticalSpacing(16);
+    layout->addLayout(cardsGrid_);
 
     int index = 0;
     for (const AlgorithmSpec &spec : algorithmSpecs()) {
@@ -281,7 +296,7 @@ QWidget *MainWindow::buildStartPage()
         connect(open, &QPushButton::clicked, this, [this, id] { showPage(id); });
 
         applySoftShadow(card, 22, 6, QColor(15, 23, 42, 20));
-        grid->addWidget(card, index / 2, index % 2);
+        cards_.append(card);
         ++index;
     }
 
@@ -303,7 +318,33 @@ QWidget *MainWindow::buildStartPage()
 
     layout->addStretch();
     scroll->setWidget(content);
+    relayoutStartCards();
     return scroll;
+}
+
+void MainWindow::relayoutStartCards()
+{
+    if (!cardsGrid_ || cards_.isEmpty())
+        return;
+
+    while (QLayoutItem *item = cardsGrid_->takeAt(0))
+        delete item;
+
+    const int availableWidth = stack_ ? stack_->width() : width();
+    const int columns = availableWidth >= 1500 ? 3 : (availableWidth >= 760 ? 2 : 1);
+    for (int i = 0; i < cards_.size(); ++i)
+        cardsGrid_->addWidget(cards_.at(i), i / columns, i % columns);
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    if (sidebar_) {
+        const int targetWidth = width() < 1200 ? 196 : 232;
+        if (sidebar_->width() != targetWidth)
+            sidebar_->setFixedWidth(targetWidth);
+    }
+    QTimer::singleShot(0, this, [this] { relayoutStartCards(); });
 }
 
 void MainWindow::buildMenu()

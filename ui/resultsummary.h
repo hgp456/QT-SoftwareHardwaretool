@@ -2,6 +2,8 @@
 #define EMBEDDED_TOOL_RESULTSUMMARY_H
 
 #include <QScrollArea>
+
+class QResizeEvent;
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -17,6 +19,9 @@ public:
     void setText(const QString &text);
     void clear();
     int preferredHeight() const;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     struct Group {
@@ -39,6 +44,12 @@ private:
     void addGroupCard(const Group &group);
     void addSequenceCard(const QStringList &sequence);
     void addNotes(const QStringList &notes);
+
+    Report report_;
+    int metricColumns_ = 0;
+    int groupColumns_ = 0;
+    int chipColumns_ = 0;
+    bool rendering_ = false;
 
     QWidget *content_ = nullptr;
     QVBoxLayout *layout_ = nullptr;

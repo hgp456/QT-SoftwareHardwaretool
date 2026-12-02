@@ -705,7 +705,7 @@ QFrame[summaryGroup="true"] {
 QLabel#groupTitle {
     color: #18231F;
     font-family: "SF Mono", "Menlo", "Consolas", monospace;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 700;
 }
 
@@ -735,9 +735,9 @@ QLabel#taskChip {
     color: #18231F;
     border: 1px solid #E2DDD1;
     border-radius: 4px;
-    padding: 2px 7px;
+    padding: 1px 6px;
     font-family: "SF Mono", "Menlo", "Consolas", monospace;
-    font-size: 10px;
+    font-size: 9px;
 }
 
 QFrame[summaryNotes="true"] {

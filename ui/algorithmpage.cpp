@@ -171,6 +171,8 @@ void AlgorithmPage::applyResponsiveLayout(bool narrow)
         return;
 
     narrowMode_ = narrow;
+    if (result_)
+        result_->setCompact(narrow);
     if (narrow) {
         splitter_->hide();
         inputCard_->setMinimumWidth(0);
@@ -202,13 +204,13 @@ void AlgorithmPage::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     if (isVisible())
-        applyResponsiveLayout(width() < 1100);
+        applyResponsiveLayout(width() < 1000);
 }
 
 void AlgorithmPage::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
-    QTimer::singleShot(0, this, [this] { applyResponsiveLayout(width() < 1100); });
+    QTimer::singleShot(0, this, [this] { applyResponsiveLayout(width() < 1000); });
 }
 
 void AlgorithmPage::setStatus(const QString &text, bool error)

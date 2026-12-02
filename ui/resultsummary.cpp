@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QVBoxLayout>
 
 namespace {
@@ -41,10 +42,11 @@ ResultSummary::ResultSummary(QWidget *parent)
 void ResultSummary::clear()
 {
     while (QLayoutItem *item = layout_->takeAt(0)) {
-        if (item->widget())
-            item->widget()->deleteLater();
+        delete item->widget();
         delete item;
     }
+    report_ = {};
+    metricColumns_ = groupColumns_ = chipColumns_ = 0;
 }
 
 ResultSummary::Report ResultSummary::parse(const QString &text) const
@@ -306,6 +308,12 @@ void ResultSummary::addNotes(const QStringList &notes)
 
 void ResultSummary::render(const Report &report)
 {
+    rendering_ = true;
+    const int available = viewport()->width() > 0 ? viewport()->width() : width();
+    metricColumns_ = available >= 620 ? 4 : (available >= 380 ? 2 : 1);
+    groupColumns_ = available >= 420 ? 2 : 1;
+    chipColumns_ = available >= 900 ? 8 : (available >= 560 ? 5 : 4);
+
     if (!report.metrics.isEmpty()) {
         auto *metrics = new QGridLayout;
         metrics->setContentsMargins(0, 0, 0, 0);
@@ -315,15 +323,15 @@ void ResultSummary::render(const Report &report)
             auto *card = new QFrame(content_);
             card->setProperty("summaryMetric", true);
             auto *layout = new QVBoxLayout(card);
-            layout->setContentsMargins(14, 10, 14, 10);
-            layout->setSpacing(1);
+            layout->setContentsMargins(12, 7, 12, 7);
+            layout->setSpacing(0);
             auto *value = new QLabel(report.metrics[i].second, card);
             value->setObjectName(QStringLiteral("metricValue"));
             layout->addWidget(value);
             auto *label = new QLabel(report.metrics[i].first, card);
             label->setObjectName(QStringLiteral("metricLabel"));
             layout->addWidget(label);
-            metrics->addWidget(card, i / 4, i % 4);
+            metrics->addWidget(card, i / metricColumns_, i % metricColumns_);
         }
         layout_->addLayout(metrics);
     }
@@ -340,8 +348,8 @@ void ResultSummary::render(const Report &report)
             auto *card = new QFrame(content_);
             card->setProperty("summaryGroup", true);
             auto *layout = new QVBoxLayout(card);
-            layout->setContentsMargins(14, 12, 14, 12);
-            layout->setSpacing(8);
+            layout->setContentsMargins(10, 8, 10, 8);
+            layout->setSpacing(5);
 
             auto *header = new QHBoxLayout;
             header->setSpacing(8);
@@ -368,21 +376,21 @@ void ResultSummary::render(const Report &report)
                 bar->setRange(0, report.groups[i].total);
                 bar->setValue(report.groups[i].busy);
                 bar->setTextVisible(false);
-                bar->setFixedHeight(6);
+                bar->setFixedHeight(5);
                 layout->addWidget(bar);
             }
 
             if (!report.groups[i].chips.isEmpty()) {
                 auto *chips = new QGridLayout;
                 chips->setContentsMargins(0, 2, 0, 0);
-                chips->setHorizontalSpacing(5);
-                chips->setVerticalSpacing(5);
+                chips->setHorizontalSpacing(4);
+                chips->setVerticalSpacing(4);
                 for (int c = 0; c < report.groups[i].chips.size(); ++c)
-                    chips->addWidget(makeChip(report.groups[i].chips[c], card), c / 6, c % 6);
+                    chips->addWidget(makeChip(report.groups[i].chips[c], card), c / chipColumns_, c % chipColumns_);
                 layout->addLayout(chips);
             }
 
-            groups->addWidget(card, i / 2, i % 2);
+            groups->addWidget(card, i / groupColumns_, i % groupColumns_);
         }
         layout_->addLayout(groups);
     }
@@ -394,12 +402,33 @@ void ResultSummary::render(const Report &report)
     }
 
     layout_->addStretch();
+    rendering_ = false;
+}
+
+void ResultSummary::resizeEvent(QResizeEvent *event)
+{
+    QScrollArea::resizeEvent(event);
+    if (rendering_ || report_.metrics.isEmpty() && report_.groups.isEmpty() && report_.sequence.isEmpty()
+        && report_.notes.isEmpty())
+        return;
+
+    const int available = viewport()->width() > 0 ? viewport()->width() : width();
+    const int metrics = available >= 620 ? 4 : (available >= 380 ? 2 : 1);
+    const int groups = available >= 420 ? 2 : 1;
+    const int chips = available >= 900 ? 8 : (available >= 560 ? 5 : 4);
+    if (metrics == metricColumns_ && groups == groupColumns_ && chips == chipColumns_)
+        return;
+
+    const Report report = report_;
+    clear();
+    render(report);
 }
 
 void ResultSummary::setText(const QString &text)
 {
     clear();
-    render(parse(text));
+    report_ = parse(text);
+    render(report_);
     content_->adjustSize();
 }
 

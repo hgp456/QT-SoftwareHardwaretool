@@ -23,6 +23,7 @@ public:
     explicit ResultView(QWidget *parent = nullptr);
 
     void setResult(const ResultData &result);
+    void setCompact(bool compact);
     void clear();
 
 private:
@@ -31,6 +32,7 @@ private:
     void exportGantt();
     void showDotSource();
     void fitGanttToWidth();
+    void adjustTextHeight();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -57,6 +59,7 @@ private:
 
     ResultData result_;
     bool graphRendered_ = false;
+    bool compact_ = false;
 };
 
 #endif // EMBEDDED_TOOL_RESULTVIEW_H
